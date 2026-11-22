@@ -1,4 +1,4 @@
-// Owner-only: save, check and test the app's outside connections (phone.com, Resend, Google Maps, QuickBooks and Bouncie keys).
+// Owner-only: save, check and test the app's outside connections (phone.com, Resend, Google Maps, QuickBooks, Bouncie, CompanyCam and ServiceM8 keys).
 // Keys are stored in public.app_secrets, which only server functions can read. Values are never sent back to the browser.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -22,6 +22,8 @@ const KEYS: Record<string, { secret: boolean; group: string }> = {
   QBO_CLIENT_SECRET: { secret: true, group: "qbo" },
   BOUNCIE_CLIENT_ID: { secret: false, group: "bouncie" },
   BOUNCIE_CLIENT_SECRET: { secret: true, group: "bouncie" },
+  COMPANYCAM_TOKEN: { secret: true, group: "companycam" },
+  SERVICEM8_API_KEY: { secret: true, group: "servicem8" },
 };
 
 type Check = { label: string; ok: boolean | null; detail?: string; fix?: string };
@@ -59,6 +61,8 @@ function validate(key: string, raw: string): { value?: string; error?: string } 
     case "QBO_CLIENT_SECRET": return /^[A-Za-z0-9]{20,80}$/.test(v) ? { value: v } : { error: "The Client Secret is a long string of letters and numbers. Copy it again from Intuit (Keys & credentials → Production)." };
     case "BOUNCIE_CLIENT_ID": return /^[A-Za-z0-9._\-]{3,120}$/.test(v) ? { value: v } : { error: "The Client ID is a single word with no spaces. Copy it again from your app at bouncie.dev." };
     case "BOUNCIE_CLIENT_SECRET": return /^\S{8,200}$/.test(v) ? { value: v } : { error: "The Client Secret has no spaces. Copy it again from your app at bouncie.dev." };
+    case "COMPANYCAM_TOKEN": return /^\S{20,400}$/.test(v) ? { value: v.replace(/^Bearer\s+/i, "") } : { error: "That doesn't look like a CompanyCam access token. Copy the whole token with no spaces." };
+    case "SERVICEM8_API_KEY": return /^\S{16,400}$/.test(v) ? { value: v } : { error: "That doesn't look like a ServiceM8 API key. Copy the whole key from ServiceM8 (Settings → API Keys) with no spaces." };
     case "PHONECOM_TOKEN": return v.length >= 20 && !/\s/.test(v) ? { value: v } : { error: "That doesn't look like a phone.com API token. Copy the whole token with no spaces." };
   }
   return { error: "Unknown setting." };
@@ -96,7 +100,7 @@ Deno.serve(async (req) => {
         };
       }
       const tests: Record<string, unknown> = {};
-      for (const g of ["sms", "email", "maps", "qbo", "bouncie"]) tests[g] = await state("test:" + g);
+      for (const g of ["sms", "email", "maps", "qbo", "bouncie", "companycam", "servicem8"]) tests[g] = await state("test:" + g);
       return { ok: true, keys, tests, pcToken: await state("phonecom:token"), smsSync: await state("phonecom"), vmSync: await state("voicemail"), ownerEmail: me.email || user.email };
     }
 

@@ -199,6 +199,22 @@ button.act-row{cursor:pointer} button.act-row:hover .t{text-decoration:underline
 .notice.info{background:var(--accent-soft);color:var(--ink)}
 .notice.bad{background:var(--bad-soft);color:var(--bad)}
 .notice.good{background:var(--good-soft);color:var(--good)}
+.api-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:16px;align-items:start}
+.api-nav{display:flex;flex-direction:column;gap:4px;position:sticky;top:12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:6px}
+.api-nav-btn{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:10px;border-radius:8px;font:inherit;font-weight:600;color:var(--ink);cursor:pointer;text-align:left}
+.api-nav-btn:hover{background:var(--surface-2)}
+.api-nav-btn[aria-selected="true"]{background:var(--accent-soft);color:var(--accent)}
+.api-nav-ic{display:inline-grid;place-items:center;width:20px;height:20px;flex:none}.api-nav-ic svg{width:18px;height:18px}
+.api-nav-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.92rem}
+.api-dot{width:9px;height:9px;border-radius:50%;background:var(--line);flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.api-dot.paid{background:var(--good)}.api-dot.overdue{background:var(--bad)}.api-dot.quoted{background:var(--warn)}.api-dot.partial{background:var(--accent)}
+@media (max-width:820px){.api-layout{grid-template-columns:1fr}.api-nav{flex-direction:row;overflow-x:auto;position:static;padding:4px;scrollbar-width:thin}.api-nav-btn{width:auto;flex:none;padding:8px 12px}}
+.cc-match{display:flex;flex-direction:column;gap:8px;margin-top:8px}.cc-match h3{display:flex;gap:8px;align-items:center}
+.cc-row{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;cursor:default}
+.cc-pick{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}.cc-pick input{flex:1 1 200px;min-width:0}
+.sm8-prog{display:flex;flex-direction:column;gap:8px}
+.sm8-bar{height:10px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);overflow:hidden}.sm8-bar i{display:block;height:100%;background:var(--accent);transition:width .4s}
+.sm8-pv{display:flex;flex-direction:column;gap:8px}
 .trk-map{position:relative;height:300px;border-radius:12px;overflow:hidden;background:var(--surface-2);border:1px solid var(--line);isolation:isolate}
 .trk-map.tall{height:380px}
 .trk-map-inner{position:absolute;inset:0}
@@ -2393,6 +2409,12 @@ const API_DEFS=[
   {id:'bouncie', name:'Bouncie', icon:'fleet', what:'Live truck locations, trips, mileage and check-engine alerts from the Bouncie devices plugged into your vehicles.',
     keys:[['BOUNCIE_CLIENT_ID','Client ID',false,'From your app at bouncie.dev'],['BOUNCIE_CLIENT_SECRET','Client Secret',true,'From your app at bouncie.dev']],
     links:[['Bouncie developer portal','https://www.bouncie.dev/']]},
+  {id:'companycam', name:'CompanyCam', icon:'photos', what:'Copies the photos your crew takes in CompanyCam onto the matching customer in PureWash, and onto that day\'s job when there is one. New photos come over every 10 minutes.',
+    keys:[['COMPANYCAM_TOKEN','Access token',true,'From CompanyCam: Company settings → Access tokens']],
+    links:[['CompanyCam API: getting started','https://docs.companycam.com/docs/getting-started']]},
+  {id:'servicem8', name:'ServiceM8', icon:'jobs', what:'One-time import of your ServiceM8 clients, jobs (with line items, notes and schedule) and job photos. Clients that are already in PureWash are linked, not duplicated.',
+    keys:[['SERVICEM8_API_KEY','API key',true,'From ServiceM8: Settings → API Keys']],
+    links:[['How to create a ServiceM8 API key','https://developer.servicem8.com/docs/authentication']]},
 ];
 function apiStatus(def){
   const D=S.api.data; if(!D) return {cls:'', label:'Checking…'};
@@ -2402,6 +2424,8 @@ function apiStatus(def){
   if(missing) return {cls:'overdue', label:'Missing details'};
   if(def.id==='sms' && ((D.smsSync && D.smsSync.lastError) || (D.vmSync && D.vmSync.lastError))) return {cls:'overdue', label:'Needs attention'};
   if(def.id==='qbo'){ const Q=S.qbo; if(!Q) return {cls:'', label:'Checking…'}; if(Q.lost) return {cls:'overdue', label:'Needs attention'}; if(!Q.connected) return {cls:'quoted', label:'Not connected'}; if(Q.lastError) return {cls:'overdue', label:'Needs attention'}; return {cls:'paid', label:'Connected'}; }
+  if(def.id==='companycam'){ const D0=S.api.data; if(!(D0&&D0.keys.COMPANYCAM_TOKEN&&D0.keys.COMPANYCAM_TOKEN.set)) return {cls:'quoted', label:'Not connected'}; const Q=S.ccam; if(!Q) return {cls:'', label:'Checking…'}; if(Q.lastError) return {cls:'overdue', label:'Needs attention'}; if(!Q.enabled) return {cls:'quoted', label:'Not started'}; if(Q.paused) return {cls:'quoted', label:'Paused'}; return {cls:'paid', label:Q.unmatched&&Q.unmatched.length?`${Q.unmatched.length} to match`:'Connected'}; }
+  if(def.id==='servicem8'){ const D0=S.api.data; if(!(D0&&D0.keys.SERVICEM8_API_KEY&&D0.keys.SERVICEM8_API_KEY.set)) return {cls:'quoted', label:'Not connected'}; const Q=S.sm8; const im=Q&&Q.import; if(!Q) return {cls:'', label:'Checking…'}; if(im&&im.status==='error') return {cls:'overdue', label:'Needs attention'}; if(im&&im.status==='running') return {cls:'partial', label:'Importing'}; if(im&&im.status==='paused') return {cls:'quoted', label:'Paused'}; if(im&&im.status==='done') return {cls:'paid', label:'Imported'}; return {cls:'quoted', label:'Ready to import'}; }
   if(def.id==='bouncie'){ const Q=S.bouncie; if(!Q) return {cls:'', label:'Checking…'}; if(Q.lost) return {cls:'overdue', label:'Needs attention'}; if(!Q.connected) return {cls:'quoted', label:'Not connected'}; if(Q.lastError) return {cls:'overdue', label:'Needs attention'}; return {cls:'paid', label:'Connected'}; }
   if(!t) return {cls:'quoted', label:'Not tested'};
   return t.ok ? {cls:'paid', label:'Connected'} : {cls:'overdue', label:'Needs attention'};
@@ -2437,6 +2461,82 @@ function qboExtra(busy){
     : `${Q.lost?'<div class="notice bad">The QuickBooks connection expired or was disconnected in QuickBooks. Connect again to keep syncing.</div>':''}
        <div class="api-actions"><button class="btn primary" data-act="qboConnect" ${keys&&!busy?'':'disabled'}>Connect to QuickBooks</button>${keys?'':'<span class="hint">Save the Client ID and Client Secret first.</span>'}</div>`;
   return `${conn}${steps}`;
+}
+function ccamExtra(busy){
+  const Q=S.ccam; const D=S.api.data; const has=!!(D&&D.keys.COMPANYCAM_TOKEN&&D.keys.COMPANYCAM_TOKEN.set);
+  if(!has) return `<details class="qbo-steps" open><summary><strong>How to connect CompanyCam</strong> (2 minutes)</summary><ol>
+      <li>In CompanyCam on a computer, open <strong>Company settings</strong> and find <strong>Access tokens</strong> (sometimes under Integrations). You need to be an admin.</li>
+      <li>Create a token, name it <em>PureWash</em>, and copy it.</li>
+      <li>Paste it into <strong>Access token</strong> above and click Save.</li>
+      <li>Then choose how far back to copy photos and click <strong>Start copying photos</strong>.</li></ol></details>`;
+  if(!Q) return '<p class="muted">Checking CompanyCam…</p>';
+  const custOpts=`<datalist id="cc-cust-list">${S.customers.slice().sort((a,b)=>custLabel(a).localeCompare(custLabel(b))).map(c=>`<option value="${esc(custLabel(c))}${c.street?` · ${esc(c.street)}`:''}"></option>`).join('')}</datalist>`;
+  const um=Q.unmatched||[]; const showAll=S.ccamAll; const list=showAll?um:um.slice(0,15);
+  const start=!Q.enabled
+    ? `<div class="api-actions"><div class="field" style="flex:0 1 220px"><label for="cc-days">Copy photos from</label><select id="cc-days"><option value="7">The last week</option><option value="30" selected>The last 30 days</option><option value="90">The last 3 months</option><option value="365">The last year</option><option value="3650">Everything</option></select></div><button class="btn primary" data-act="ccStart" ${busy?'disabled':''}>Start copying photos</button></div>
+       <p class="hint">After that, new photos come over every 10 minutes. Each photo goes on the customer whose address matches the CompanyCam project, and on that customer's job for the day it was taken.</p>`
+    : `<div class="notice ${Q.lastError?'bad':Q.paused?'':'good'}" style="flex-direction:column;align-items:flex-start;gap:4px"><strong>${Q.paused?'Paused':'Copying photos'}${Q.company?` from ${esc(Q.company)}`:''}</strong>
+        <span>${Q.copiedTotal.toLocaleString('en-US')} photo${Q.copiedTotal===1?'':'s'} copied${Q.sinceStart?` since ${esc(fmtDate(iso(new Date(Q.sinceStart))))}`:''} · ${Q.matched} project${Q.matched===1?'':'s'} matched to customers${Q.ignored?` · ${Q.ignored} skipped`:''}${Q.lastRun?` · last checked ${esc(ago(Q.lastRun))}`:''}${Q.behind?' · still catching up':''}</span>
+        ${Q.lastError?`<span style="color:var(--bad)">Last run failed: ${esc(Q.lastError)}</span>`:''}</div>
+       <div class="api-actions"><button class="btn" data-act="ccSync" ${busy?'disabled':''}>${busy?'Copying…':'Copy new photos now'}</button><button class="btn ghost" data-act="ccPause" data-p="${Q.paused?'resume':'pause'}">${Q.paused?'Resume':'Pause'}</button></div>`;
+  const match=Q.enabled&&um.length?`<div class="cc-match"><h3>Projects to match <span class="pill quoted">${um.length}</span></h3>
+      <p class="hint">These CompanyCam projects didn't clearly match one customer by address, map location or name. Pick the customer, or skip a project you don't want copied. Matching brings over all of that project's photos.</p>
+      ${custOpts}
+      <div class="list">${list.map(m=>`<div class="row cc-row"><span class="t">${esc(m.name||'Untitled project')}</span><span class="s">${esc(m.address||'No address in CompanyCam')}</span>
+        <div class="cc-pick"><input type="text" list="cc-cust-list" id="cc-${esc(m.id)}" placeholder="Type a customer name" aria-label="Customer for ${esc(m.name||'project')}" autocomplete="off"><button class="btn sm primary" data-act="ccMap" data-pid="${esc(m.id)}">Match</button><button class="btn sm ghost" data-act="ccMap" data-pid="${esc(m.id)}" data-skip="1">Skip</button></div></div>`).join('')}</div>
+      ${um.length>15&&!showAll?`<button class="btn sm" data-act="ccAll">Show all ${um.length}</button>`:''}</div>`:'';
+  return start+match;
+}
+function sm8Extra(busy){
+  const Q=S.sm8; const D=S.api.data; const has=!!(D&&D.keys.SERVICEM8_API_KEY&&D.keys.SERVICEM8_API_KEY.set);
+  if(!has) return `<details class="qbo-steps" open><summary><strong>How to connect ServiceM8</strong> (2 minutes)</summary><ol>
+      <li>Sign in to ServiceM8 on a computer as an admin and go to <strong>Settings → API Keys</strong>.</li>
+      <li>Create a key, name it <em>PureWash</em>, and copy it.</li>
+      <li>Paste it into <strong>API key</strong> above and click Save.</li>
+      <li>Click <strong>Check what will be imported</strong> to see the counts before anything is copied.</li></ol></details>`;
+  if(!Q) return '<p class="muted">Checking ServiceM8…</p>';
+  const im=Q.import, pv=Q.preview, c=im&&im.counts;
+  const PH={clients:'Customers', jobs:'Jobs, line items and notes', 'photos-list':'Finding photos', photos:'Photos', done:'Finished'};
+  const order=['clients','jobs','photos-list','photos','done'];
+  const pct=im?(im.phase==='photos'&&c.photosTotal?Math.round(60+40*(im.qi/c.photosTotal)):Math.round(100*order.indexOf(im.phase)/(im.opts&&im.opts.photos?4:2)*.6)):0;
+  const counts=c?`${c.custNew} new customer${c.custNew===1?'':'s'} · ${c.custMerged} linked to existing · ${c.jobsNew} job${c.jobsNew===1?'':'s'}${c.jobsSkipped?` · ${c.jobsSkipped} skipped (no client)`:''}${im.opts&&im.opts.photos?` · ${c.photos}${c.photosTotal?` of ${c.photosTotal}`:''} photos`:''}${c.photoErrors?` · ${c.photoErrors} photo${c.photoErrors===1?'':'s'} couldn't be copied`:''}`:'';
+  if(im && (im.status==='running'||im.status==='paused'||im.status==='error')) return `
+    <div class="sm8-prog"><div class="sm8-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100,pct)}" aria-label="Import progress"><i style="width:${Math.min(100,Math.max(4,pct))}%"></i></div>
+      <strong>${im.status==='paused'?'Paused: ':im.status==='error'?'Stopped: ':'Importing: '}${esc(PH[im.phase]||im.phase)}${im.phase==='photos'&&c.photosTotal?` (${im.qi} of ${c.photosTotal})`:''}</strong>
+      <span class="muted" style="font-size:.88rem">${counts}</span>
+      ${im.status==='error'?`<div class="notice bad">${esc(im.error||'The import stopped.')}</div>`:''}
+      ${im.status==='running'?'<p class="hint">It keeps going in the background, so you can leave this page. Large photo libraries can take a while.</p>':''}
+      <div class="api-actions">${im.status==='running'?'<button class="btn ghost" data-act="sm8Pause" data-p="pause">Pause</button>':`<button class="btn primary" data-act="sm8Pause" data-p="resume">${im.status==='error'?'Try again':'Resume'}</button>`}</div></div>`;
+  const pvHtml=pv?`<div class="sm8-pv"><h3>In your ServiceM8 account</h3><div class="facts">
+      <div class="fact"><div class="k">Clients</div><div class="v num">${pv.clients.toLocaleString('en-US')}</div></div>
+      <div class="fact"><div class="k">Already in PureWash</div><div class="v num">${(pv.matchExisting+pv.alreadyLinked).toLocaleString('en-US')}</div></div>
+      <div class="fact"><div class="k">Jobs</div><div class="v num">${pv.jobs.toLocaleString('en-US')}</div></div>
+      <div class="fact"><div class="k">Photos</div><div class="v num">${pv.photos.toLocaleString('en-US')}</div></div></div>
+      <p class="hint">Jobs: ${Object.entries(pv.byStatus).map(([k,v])=>`${v.toLocaleString('en-US')} ${k==='Quoted'?'quotes':k==='Scheduled'?'work orders (scheduled)':k==='Cancelled'?'unsuccessful (cancelled)':k.toLowerCase()}`).join(', ')||'none'}. Checked ${esc(ago(pv.at))}.</p>
+      ${pv.matchExisting?`<p class="hint">${pv.matchExisting} client${pv.matchExisting===1?'':'s'} match a customer you already have (same email, phone, or street and ZIP). Those are linked and only their empty fields are filled in, for example ${pv.samples.map(x=>`<em>${esc(x.sm8)}</em> → ${esc(x.ours)}`).join(', ')}.</p>`:''}
+      <label class="chk-row" for="sm8-photos" style="margin-top:6px;font-weight:600"><input type="checkbox" id="sm8-photos" ${pv.photos?'checked':''} ${pv.photos?'':'disabled'}> Also import the ${pv.photos.toLocaleString('en-US')} job photo${pv.photos===1?'':'s'}</label>
+      <p class="hint">Invoices and payments aren't imported. QuickBooks stays your record for those. Job totals and line items come over so reports stay right.</p></div>`:'';
+  const doneHtml=im&&im.status==='done'?`<div class="notice good" style="flex-direction:column;align-items:flex-start;gap:4px"><strong>Imported ${esc(fmtStamp(im.finishedAt))}</strong><span>${counts}</span></div>`:'';
+  return `${doneHtml}${pvHtml}
+    <div class="api-actions"><button class="btn${pv?'':' primary'}" data-act="sm8Preview" ${busy?'disabled':''}>${busy==='preview'?'Checking…':pv?'Check again':'Check what will be imported'}</button>
+      ${pv?`<button class="btn primary" data-act="sm8Start" ${busy?'disabled':''}>${im&&im.status==='done'?'Import again (adds only what\'s new)':'Start import'}</button>`:''}
+      ${im&&im.status==='done'?'<button class="btn ghost" data-act="sm8UndoAsk">Undo import</button>':''}</div>
+    <div id="sm8-confirm"></div>`;
+}
+async function loadCcam(){ if(!['owner','office'].includes(S.role)) return; const r=await callFn('companycam',{action:'status'}); if(r.ok){ S.ccam=r; refreshApis(); } }
+async function loadSm8(){ if(S.role!=='owner') return; const r=await callFn('servicem8',{action:'status'}); if(r.ok){ S.sm8=r; refreshApis(); if(r.import&&r.import.status==='running') sm8Pump(); } }
+// keeps the import moving while the page is open (the server also continues every minute on its own)
+async function sm8Pump(){
+  if(S.sm8Pumping) return; S.sm8Pumping=true;
+  try{
+    while(S.sm8 && S.sm8.import && S.sm8.import.status==='running' && S.view==='settings'){
+      const r=await callFn('servicem8',{action:'step'});
+      if(!r.ok){ await new Promise(res=>setTimeout(res,8000)); continue; }
+      S.sm8={...S.sm8, import:r.import}; refreshApis();
+      if(r.import && r.import.busy) await new Promise(res=>setTimeout(res,6000));
+    }
+    if(S.sm8&&S.sm8.import&&S.sm8.import.status==='done') toast('ServiceM8 import finished. New customers, jobs and photos are in the app.');
+  } finally { S.sm8Pumping=false; }
 }
 function bouncieExtra(busy){
   const Q=S.bouncie||{}; const D=S.api.data; const keys=['BOUNCIE_CLIENT_ID','BOUNCIE_CLIENT_SECRET'].every(k=>D&&D.keys[k]&&D.keys[k].set);
@@ -2478,6 +2578,8 @@ function apiCard(def){
       ${D&&D.vmSync&&D.vmSync.lastRun?`<p class="hint">Voicemail sync last ran ${esc(ago(D.vmSync.lastRun))}${D.vmSync.lastError?` and failed: <span style="color:var(--bad)">${esc(D.vmSync.lastError)}</span>`:', with no errors'}${D.vmSync.audioQueue?` · ${D.vmSync.audioQueue} recording${D.vmSync.audioQueue===1?'':'s'} still being copied`:''}.</p>`:''}`
     : def.id==='qbo' ? qboExtra(busy)
     : def.id==='bouncie' ? bouncieExtra(busy)
+    : def.id==='companycam' ? ccamExtra(busy)
+    : def.id==='servicem8' ? sm8Extra(busy)
     : def.id==='email' ? `
       <div class="api-actions"><button class="btn" data-act="apiTest" data-i="email" data-send="1" ${busy?'disabled':''}>Send test email to ${esc((D&&D.ownerEmail)||'me')}</button></div>`
     : `
@@ -2496,9 +2598,13 @@ function apisHtml(){
   if(!S.api.data) return '<div class="notice info">Checking your connections…</div>';
   return `<div style="display:flex;flex-direction:column;gap:16px">
     <p class="muted" style="font-size:.9rem;max-width:70ch">Connect the outside services the app uses. Keys you save here are stored on the server and never shown again in full. A key saved here replaces one entered in the Supabase dashboard. Use <strong>Test connection</strong> any time something stops working; it checks each step and tells you how to fix what fails.</p>
-    ${API_DEFS.map(apiCard).join('')}
+    <div class="api-layout">
+      <div class="api-nav" role="tablist" aria-label="Connections" aria-orientation="vertical">${API_DEFS.map(d=>{ const st=apiStatus(d); const sel=d.id===apiTabId(); return `<button class="api-nav-btn" role="tab" id="apt-${d.id}" aria-controls="api-${d.id}" aria-selected="${sel}" tabindex="${sel?0:-1}" data-act="apiTab" data-i="${d.id}"><span class="api-nav-ic" aria-hidden="true">${I[d.icon]||''}</span><span class="api-nav-t">${esc(d.name)}</span><span class="api-dot ${st.cls}" title="${esc(st.label)}"></span><span class="sr-only">, ${esc(st.label)}</span></button>`; }).join('')}</div>
+      <div class="api-pane" role="tabpanel" aria-labelledby="apt-${apiTabId()}">${apiCard(API_DEFS.find(d=>d.id===apiTabId()))}</div>
+    </div>
   </div>`;
 }
+function apiTabId(){ let t=S.apiTab; if(!t){ try{ t=localStorage.getItem('pw.apiTab')||''; }catch(e){} } return API_DEFS.some(d=>d.id===t)?t:API_DEFS[0].id; }
 function refreshApis(){ const box=document.getElementById('apis-box'); if(box) box.innerHTML=apisHtml(); document.querySelectorAll('#st-apis').forEach(el=>{ el.innerHTML='APIs'+apiTabBadge(); }); }
 async function loadBouncie(){ if(!['owner','office'].includes(S.role)) return; const r=await callFn('bouncie',{action:'status'}); if(r.ok){ S.bouncie=r; scheduleRender(); refreshApis(); } }
 async function loadQbo(){ if(!['owner','office'].includes(S.role)) return; const r=await callFn('qbo',{action:'status'}); if(r.ok){ S.qbo=r; scheduleRender(); refreshApis(); } }
@@ -2529,7 +2635,7 @@ async function loadApis(force){
   S.api.loading=true; S.api.err=null;
   const r=await callFn('integrations',{action:'list'});
   S.api.loading=false;
-  if(r.ok){ S.api.data=r; S.api.loaded=true; } else S.api.err=r.error;
+  if(r.ok){ S.api.data=r; S.api.loaded=true; if(!S.ccam) loadCcam(); if(!S.sm8) loadSm8(); } else S.api.err=r.error;
   refreshApis();
 }
 async function refreshInteg(){ const r=await callFn('messaging',{action:'status'}); if(r.ok){ S.integ={email:!!r.email, sms:!!r.sms}; S.mapsKey=r.mapsKey||null; } }
@@ -3447,13 +3553,13 @@ const DRAWERS = {
   },
   photo({id}){
     const p=S.photos.find(x=>x.id===id); if(!p) return null;
-    return {detail:true, back:true, title:`${p.kind==='after'?'After':'Before'} · ${esc(custName(p.customerId))}`, body:`
+    return {detail:true, back:true, title:`${p.kind==='after'?'After':p.kind==='before'?'Before':'Photo'} · ${esc(custName(p.customerId))}`, body:`
       <img src="${photoUrl(p.assetId)}" alt="${p.kind} photo" style="width:100%;border-radius:var(--r);background:var(--surface-2)">
-      <div class="muted" style="font-size:.86rem">${esc(fmtStamp(p.createdAt))}${p.originalAssetId?' · Drawn on. The original is kept.':''}</div>
+      <div class="muted" style="font-size:.86rem">${esc(fmtStamp(p.createdAt))}${p.originalAssetId?' · Drawn on. The original is kept.':''}${p.source==='companycam'?` · From CompanyCam${p.ccCreator?`, taken by ${esc(p.ccCreator)}`:''}${p.ccProject?` (project: ${esc(p.ccProject)})`:''}`:p.source==='servicem8'?' · Imported from ServiceM8':''}</div>
       <form data-form="photo" data-id="${id}" style="display:flex;flex-direction:column;gap:10px">
-        <div class="fgrid"><div class="field"><label for="ph-kind">Type</label><select id="ph-kind" name="kind"><option value="before" ${p.kind==='before'?'selected':''}>Before</option><option value="after" ${p.kind==='after'?'selected':''}>After</option></select></div>
+        <div class="fgrid"><div class="field"><label for="ph-kind">Type</label><select id="ph-kind" name="kind">${p.kind?'':'<option value="" selected>Not set</option>'}<option value="before" ${p.kind==='before'?'selected':''}>Before</option><option value="after" ${p.kind==='after'?'selected':''}>After</option></select></div>
         <div class="field"><label for="ph-cap">Caption</label><input type="text" id="ph-cap" name="caption" value="${esc(p.caption)}" placeholder="Front bay window"></div></div>
-        <div class="btnrow"><button class="btn primary" type="submit">Save</button>${S.assetsOn?`<button class="btn" type="button" data-act="markupPhoto" data-id="${id}">${CAM_ICONS.draw} ${p.originalAssetId?'Edit drawing':'Draw on photo'}</button>${p.originalAssetId?`<button class="btn" type="button" data-act="unmarkPhoto" data-id="${id}">Remove drawing</button>`:''}`:''}<button class="btn" type="button" data-act="openJob" data-id="${p.jobId}">Open job</button><button class="btn danger" type="button" data-act="askDelete" data-col="photos" data-id="${id}">Delete photo</button></div>
+        <div class="btnrow"><button class="btn primary" type="submit">Save</button>${S.assetsOn?`<button class="btn" type="button" data-act="markupPhoto" data-id="${id}">${CAM_ICONS.draw} ${p.originalAssetId?'Edit drawing':'Draw on photo'}</button>${p.originalAssetId?`<button class="btn" type="button" data-act="unmarkPhoto" data-id="${id}">Remove drawing</button>`:''}`:''}${p.jobId&&job(p.jobId)?`<button class="btn" type="button" data-act="openJob" data-id="${p.jobId}">Open job</button>`:`<button class="btn" type="button" data-act="openCustomer" data-id="${p.customerId}">Open customer</button>`}<button class="btn danger" type="button" data-act="askDelete" data-col="photos" data-id="${id}">Delete photo</button></div>
       </form><div id="confirm-slot"></div>`};
   },
   importCust(){ return importDrawer(); },
@@ -3866,6 +3972,7 @@ const A = {
   apiReload(){ loadApis(true); },
   async apiTest(d){
     const i=d.i; const body={action:'test', integration:i};
+    if(i==='companycam' || i==='servicem8'){ S.api.busy[i]=true; refreshApis(); const r=await callFn(i,{action:'test'}); S.api.busy[i]=false; if(!r.ok || !r.result){ toast(r.error||'The test didn\'t finish. Try again.','bad'); refreshApis(); return; } if(S.api.data){ S.api.data.tests=S.api.data.tests||{}; S.api.data.tests[i]=r.result; } if(i==='companycam') await loadCcam(); else await loadSm8(); refreshApis(); toast(r.result.ok?'All checks passed':'Some checks need attention. See below.', r.result.ok?'':'bad'); return; }
     if(i==='bouncie'){ S.api.busy.bouncie=true; refreshApis(); const r=await callFn('bouncie',{action:'test'}); S.api.busy.bouncie=false; if(!r.ok || !r.result){ toast(r.error||'The test didn\'t finish. Try again.','bad'); refreshApis(); return; } if(S.api.data){ S.api.data.tests=S.api.data.tests||{}; S.api.data.tests.bouncie=r.result; } await loadBouncie(); refreshApis(); toast(r.result.ok?'All checks passed':'Some checks need attention. See below.', r.result.ok?'':'bad'); return; }
     if(i==='qbo'){ S.api.busy.qbo=true; refreshApis(); const r=await callFn('qbo',{action:'test'}); S.api.busy.qbo=false; if(!r.ok || !r.result){ toast(r.error||'The test didn\'t finish. Try again.','bad'); refreshApis(); return; } if(S.api.data){ S.api.data.tests=S.api.data.tests||{}; S.api.data.tests.qbo=r.result; } await loadQbo(); refreshApis(); toast(r.result.ok?'All checks passed':'Some checks need attention. See below.', r.result.ok?'':'bad'); return; }
     if(d.send && i==='sms'){ const to=(document.getElementById('api-sms-to')||{}).value||''; if(String(to).replace(/\D/g,'').length<10) return toast('Enter the 10-digit number to send the test text to.','bad'); body.sendTo=to; }
@@ -3882,6 +3989,25 @@ const A = {
     toast(r.result.ok?'All checks passed':'Some checks failed. See how to fix them below.', r.result.ok?'':'bad');
   },
   ...TRK_ACTIONS,
+  apiTab(d){ S.apiTab=d.i; try{ localStorage.setItem('pw.apiTab', d.i); }catch(e){} refreshApis(); const b=document.getElementById('apt-'+d.i); if(b) b.focus(); },
+  async ccStart(){ const days=+($('#cc-days')||{}).value||30; S.api.busy.companycam=true; refreshApis(); const r=await callFn('companycam',{action:'start', days}); S.api.busy.companycam=false; if(!r.ok && !r.started) toast(r.error,'bad'); else toast(r.error?`Started, but: ${r.error}`:`Started copying photos${r.copied?`: ${r.copied} copied so far`:''}. The rest come over in the background.`, r.error?'bad':''); await loadCcam(); },
+  async ccSync(){ S.api.busy.companycam=true; refreshApis(); const r=await callFn('companycam',{action:'sync'}); S.api.busy.companycam=false; if(!r.ok) toast(r.error,'bad'); else toast(r.copied?`${r.copied} photo${r.copied===1?'':'s'} copied${r.behind?'. More are still coming.':''}`:'No new photos'); await loadCcam(); },
+  async ccPause(d){ const r=await callFn('companycam',{action:d.p}); if(!r.ok) return toast(r.error,'bad'); toast(d.p==='pause'?'CompanyCam copying paused':'CompanyCam copying resumed'); await loadCcam(); },
+  ccAll(){ S.ccamAll=true; refreshApis(); },
+  async ccMap(d){
+    let cid='ignore';
+    if(!d.skip){ const el=document.getElementById('cc-'+d.pid); const v=(el&&el.value||'').trim(); if(!v) return toast('Type the customer\'s name and pick them from the list.','bad');
+      const label=v.split(' · ')[0]; const hits=S.customers.filter(c=>custLabel(c)===label && (!v.includes(' · ') || v===`${custLabel(c)} · ${c.street}`));
+      if(hits.length!==1) return toast(hits.length?'More than one customer has that name. Pick the one with the right street from the list.':'No customer matches that. Pick a name from the list.','bad'); cid=hits[0].id; }
+    const r=await callFn('companycam',{action:'map', projectId:d.pid, customerId:cid}); if(!r.ok) return toast(r.error,'bad');
+    toast(d.skip?'Project skipped':'Matched. Its photos will come over in the next few minutes.'); await loadCcam();
+  },
+  async sm8Preview(){ S.api.busy.servicem8='preview'; refreshApis(); const r=await callFn('servicem8',{action:'preview'}); S.api.busy.servicem8=false; if(!r.ok){ refreshApis(); return toast(r.error,'bad'); } S.sm8={...(S.sm8||{}), preview:r.preview}; refreshApis(); },
+  async sm8Start(){ const photos=!!($('#sm8-photos')||{}).checked; S.api.busy.servicem8=true; refreshApis(); const r=await callFn('servicem8',{action:'start', photos}); S.api.busy.servicem8=false; if(!r.ok){ refreshApis(); return toast(r.error,'bad'); } S.sm8={...(S.sm8||{}), import:r.import}; refreshApis(); sm8Pump(); },
+  async sm8Pause(d){ const r=await callFn('servicem8',{action:d.p}); if(!r.ok) return toast(r.error,'bad'); S.sm8={...(S.sm8||{}), import:r.import}; refreshApis(); if(d.p==='resume') sm8Pump(); },
+  sm8UndoAsk(){ const el=document.getElementById('sm8-confirm'); if(el) el.innerHTML=`<div class="confirm"><strong>Undo the ServiceM8 import?</strong><span>This deletes the customers, jobs and photos the import created. Customers you already had keep everything, including what the import filled in. Imported customers you've since added your own jobs or invoices to are kept.</span><div class="btnrow"><button class="btn danger" data-act="sm8Undo">Undo import</button><button class="btn" data-act="sm8UndoCancel">Keep it</button></div></div>`; },
+  sm8UndoCancel(){ const el=document.getElementById('sm8-confirm'); if(el) el.innerHTML=''; },
+  async sm8Undo(){ const el=document.getElementById('sm8-confirm'); if(el) el.innerHTML='<p class="muted">Removing…</p>'; const r=await callFn('servicem8',{action:'undo'}); if(!r.ok){ if(el) el.innerHTML=''; return toast(r.error,'bad'); } const x=r.removed; toast(`Removed ${x.customers} customers, ${x.jobs} jobs and ${x.photos} photos${x.keptCustomers?`. Kept ${x.keptCustomers} customer${x.keptCustomers===1?'':'s'} you've added work to`:''}`); await loadSm8(); },
   async bouncieConnect(){ S.api.busy.bouncie=true; refreshApis(); const r=await callFn('bouncie',{action:'connect'}); S.api.busy.bouncie=false; if(!r.ok){ refreshApis(); return toast(r.error,'bad'); } location.href=r.url; },
   bouncieDisconnectAsk(){ const el=document.getElementById('bouncie-confirm'); if(el) el.innerHTML=`<div class="confirm"><strong>Disconnect Bouncie?</strong><span>Live locations and trips stop updating. Trip history already saved stays unless you also clear it.</span><div class="btnrow"><button class="btn danger" data-act="bouncieDisconnect">Disconnect</button><button class="btn ghost" data-act="bouncieDisconnect" data-clear="1">Disconnect and clear tracking data</button><button class="btn" data-act="bouncieDisconnectCancel">Keep connected</button></div></div>`; },
   bouncieDisconnectCancel(){ const el=document.getElementById('bouncie-confirm'); if(el) el.innerHTML=''; },
