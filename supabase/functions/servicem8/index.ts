@@ -73,6 +73,8 @@ async function all(key: string, path: string, keep: (r: Rec) => boolean = (r) =>
   return out;
 }
 async function upsertDocs(admin: SupabaseClient, table: string, rows: Rec[]) {
+  // one row per id: Postgres can't update the same row twice in one statement
+  rows = [...new Map(rows.map((r) => [r.id, r])).values()];
   for (let i = 0; i < rows.length; i += 250) { const { error } = await admin.rpc("bulk_upsert_docs", { p_table: table, p_rows: rows.slice(i, i + 250) }); if (error) throw new SError(`Couldn't save ${table}: ${error.message}`); }
 }
 async function loadAll(admin: SupabaseClient, table: string): Promise<{ id: string; d: Rec }[]> {
@@ -101,7 +103,8 @@ function customerFrom(co: Rec, contacts: Rec[]) {
   };
 }
 function findExisting(existing: { id: string; d: Rec }[], uuid: string, c: Rec) {
-  const by = (f: (d: Rec) => boolean) => { const h = existing.filter((e) => f(e.d)); return h.length === 1 ? h[0] : null; };
+  // a customer already linked to another ServiceM8 client can't be claimed again (two clients sharing a phone or email)
+  const by = (f: (d: Rec) => boolean) => { const h = existing.filter((e) => !e.d.sm8Uuid && f(e.d)); return h.length === 1 ? h[0] : null; };
   return existing.find((e) => e.d.sm8Uuid === uuid)
     || (c.email ? by((d) => str(d.email).toLowerCase() === c.email.toLowerCase()) : null)
     || (digits(c.phone).length === 10 ? by((d) => digits(d.phone) === digits(c.phone)) : null)
@@ -291,7 +294,7 @@ Deno.serve(async (req) => {
       const [companies, contacts, jobs, atts, existing] = await Promise.all([all(key, "company.json"), all(key, "companycontact.json"), all(key, "job.json"), all(key, "attachment.json", (a) => on(a.active) && (IMG.test(str(a.file_type)) || IMG.test(str(a.attachment_name))) && /^(job|company)$/i.test(str(a.related_object))), loadAll(admin, "customers")]);
       const byCo = new Map<string, Rec[]>(); contacts.forEach((c) => { const k = str(c.company_uuid); if (!byCo.has(k)) byCo.set(k, []); byCo.get(k)!.push(c); });
       let match = 0, already = 0; const samples: Rec[] = [];
-      for (const co of companies) { const c = customerFrom(co, byCo.get(str(co.uuid)) || []); const hit = findExisting(existing, str(co.uuid), c); if (hit) { if (hit.d.sm8Uuid === str(co.uuid)) already++; else { match++; if (samples.length < 5) samples.push({ sm8: str(co.name), ours: [hit.d.lastName, hit.d.firstName].filter(Boolean).join(", ") || hit.d.company || hit.d.name }); } } }
+      for (const co of companies) { const c = customerFrom(co, byCo.get(str(co.uuid)) || []); const hit = findExisting(existing, str(co.uuid), c); if (hit) { if (hit.d.sm8Uuid === str(co.uuid)) already++; else { match++; hit.d = { ...hit.d, sm8Uuid: str(co.uuid) }; if (samples.length < 5) samples.push({ sm8: str(co.name), ours: [hit.d.lastName, hit.d.firstName].filter(Boolean).join(", ") || hit.d.company || hit.d.name }); } } }
       const byStatus: Record<string, number> = {}; jobs.forEach((j) => { const s = STATUS[str(j.status).toLowerCase()] || "Completed"; byStatus[s] = (byStatus[s] || 0) + 1; });
       const pv = { at: Date.now(), clients: companies.length, contacts: contacts.length, matchExisting: match, alreadyLinked: already, jobs: jobs.length, byStatus, photos: atts.length, samples };
       await putState(admin, "servicem8:preview", pv);
