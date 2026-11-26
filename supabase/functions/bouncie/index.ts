@@ -121,9 +121,9 @@ async function reverse(admin: SupabaseClient, lat: number, lon: number): Promise
   const wait = 1100 - (Date.now() - lastGeo); if (wait > 0) await new Promise((res) => setTimeout(res, wait));
   lastGeo = Date.now();
   try {
-    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=18&addressdetails=1`, { headers: { "User-Agent": "PureWash-app/1.0 (fleet tracking; info@purewash.net)", "Accept-Language": "en-US" } });
-    if (!r.ok) return null;
-    const j = await r.json();
+    // the lookup runs from the database (public.geo_lookup): the address service blocks the edge-function network
+    const { data: j, error } = await admin.rpc("geo_lookup", { p_lat: lat, p_lon: lon });
+    if (error || !j || j.status !== 200) return null;
     const addr = j?.address ? fmtAddr(j.address) : "";
     if (!addr) return null;
     await admin.from("geo_cache").upsert({ key, address: addr, at: new Date().toISOString() });
