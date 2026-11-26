@@ -235,6 +235,8 @@ button.act-row{cursor:pointer} button.act-row:hover .t{text-decoration:underline
 .trk-chip.drive{color:var(--good);background:var(--good-soft)}.trk-chip.idle{color:var(--warn);background:var(--warn-soft)}.trk-chip.park{color:var(--accent);background:var(--surface-2)}.trk-chip.bad{color:var(--bad);background:var(--bad-soft,#fde8e8)}
 .trk-now{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:.92rem}
 .trk-now a{overflow-wrap:anywhere}
+.trk-where{display:flex;flex-direction:column;gap:2px;min-width:0}
+.gps{font-family:var(--mono,ui-monospace,monospace);font-size:.74rem;color:var(--muted);letter-spacing:.01em}
 .trk-day{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .trk-day input[type=date]{width:auto;min-width:0;flex:0 1 170px}
 .trk-list .trk-stop .t{font-weight:600}
@@ -2738,7 +2740,16 @@ function liveState(l){
   if(l.isRunning) return {cls:'idle', label:'Engine on, not moving', short:'Idling'};
   return {cls:'park', label:'Parked', short:'Parked'};
 }
-function liveWhere(l){ if(!l) return ''; if(l.address) return String(l.address).replace(/,?\s*(USA|United States)$/,''); if(l.lat!=null) return `${(+l.lat).toFixed(5)}, ${(+l.lon).toFixed(5)}`; return 'Location not reported yet'; }
+// address first (looked up on the server from Bouncie's coordinates); GPS coordinates are shown separately by liveGps
+function liveWhere(l){
+  if(!l) return '';
+  if(l.address){ const a=String(l.address).replace(/,?\s*(USA|United States)$/,''); const moved=l.addrLat!=null && l.lat!=null && distMi(+l.lat,+l.lon,+l.addrLat,+l.addrLon)>0.05; return (moved?'Near ':'')+a; }
+  if(l.lat!=null) return 'Address not found yet';
+  return 'Location not reported yet';
+}
+const shortAddr = a => String(a||'').replace(/,\s*[A-Z]{2}\s+\d{5}(-\d{4})?$/,'').replace(/,?\s*(USA|United States)$/,'');
+const liveGps = l => l && l.lat!=null ? `${(+l.lat).toFixed(5)}, ${(+l.lon).toFixed(5)}` : '';
+const gpsHtml = l => liveGps(l) ? `<span class="gps" title="GPS coordinates">GPS ${esc(liveGps(l))}</span>` : '';
 const liveMapUrl = l => l && l.lat!=null ? `https://www.google.com/maps/search/?api=1&query=${l.lat},${l.lon}` : '';
 function liveAlerts(v){
   const l=liveFor(v); if(!l) return [];
@@ -2862,7 +2873,7 @@ function drawFleet(Lf, M){
   liveAll().forEach(l=>{
     if(l.lat==null) return; const v=liveVehicle(l); const st=liveState(l); const name=v?vehName(v):(l.nickName||'Unlinked device');
     const mk=Lf.marker([+l.lat,+l.lon],{icon:pinIcon(Lf, st.cls, name, l.isRunning&&(+l.speed||0)>=3?l.heading:null), title:`${name}: ${st.label}`, keyboard:true}).addTo(M.layer);
-    mk.bindTooltip(`${esc(name)} · ${esc(st.label)}<br>${esc(liveWhere(l))}`,{direction:'top', offset:[0,-12]});
+    mk.bindTooltip(`${esc(name)} · ${esc(st.label)}<br>${esc(liveWhere(l))}${liveGps(l)?`<br><small class="gps">GPS ${esc(liveGps(l))}</small>`:''}`,{direction:'top', offset:[0,-12]});
     if(v) mk.on('click',()=>A.openVehicle({id:v.id}));
     pts.push([+l.lat,+l.lon]);
   });
@@ -2875,7 +2886,7 @@ function drawVehicle(v){
     const date=trkDate(v.id); const td=TD[l.imei+'|'+date]; const trips=(td&&td.trips)||[]; const pts=[];
     trips.forEach((t,i)=>{ if(t.line && t.line.length>1){ Lf.polyline(t.line,{color:i%2?'#2B5190':'#00B4EE', weight:5, opacity:.85}).addTo(M.layer).bindTooltip(`${clock(Date.parse(t.start))}${t.end?' – '+clock(Date.parse(t.end)):''}${t.miles!=null?` · ${(+t.miles).toFixed(1)} mi`:''}`); pts.push(...t.line); } });
     stopsFrom(trips, date).forEach(s=>{ if(s.lat==null) return; Lf.marker([+s.lat,+s.lon],{icon:pinIcon(Lf,'stop',custLabel(s.customer))}).addTo(M.layer).on('click',()=>A.openCustomer?A.openCustomer({id:s.customer.id}):null); });
-    if(date===todayISO() && l.lat!=null){ const st=liveState(l); Lf.marker([+l.lat,+l.lon],{icon:pinIcon(Lf, st.cls, vehName(v), l.isRunning&&(+l.speed||0)>=3?l.heading:null), zIndexOffset:1000}).addTo(M.layer).bindTooltip(`${esc(st.label)}<br>${esc(liveWhere(l))}`); pts.push([+l.lat,+l.lon]); }
+    if(date===todayISO() && l.lat!=null){ const st=liveState(l); Lf.marker([+l.lat,+l.lon],{icon:pinIcon(Lf, st.cls, vehName(v), l.isRunning&&(+l.speed||0)>=3?l.heading:null), zIndexOffset:1000}).addTo(M.layer).bindTooltip(`${esc(st.label)}<br>${esc(liveWhere(l))}${liveGps(l)?`<br><small class="gps">GPS ${esc(liveGps(l))}</small>`:''}`); pts.push([+l.lat,+l.lon]); }
     const sig=v.id+'|'+date+'|'+trips.length;
     if(M.sig!==sig){ if(pts.length>1) M.map.fitBounds(pts,{padding:[30,30], maxZoom:16}); else if(pts.length) M.map.setView(pts[0],15); else if(l.lat!=null) M.map.setView([+l.lat,+l.lon],14); M.sig=sig; }
   };
@@ -2904,7 +2915,7 @@ function trackingHtml(v){
   const dtcs=(l.dtcs||[]).filter(d=>d.code);
   return `<section class="panel trk" style="display:flex;flex-direction:column;gap:12px">
     <div class="panel-head" style="margin:0"><h3>Live tracking</h3><span class="muted" style="font-size:.8rem">${l.statsAt?`Updated ${esc(ago(l.statsAt))}`:'Waiting for the first update'}</span></div>
-    <div class="trk-now"><span class="trk-chip ${st.cls}">${esc(st.label)}</span>${l.lat!=null?`<a href="${esc(liveMapUrl(l))}" target="_blank" rel="noopener">${esc(liveWhere(l))}</a>`:`<span class="muted">${esc(liveWhere(l))}</span>`}</div>
+    <div class="trk-now"><span class="trk-chip ${st.cls}">${esc(st.label)}</span><span class="trk-where">${l.lat!=null?`<a href="${esc(liveMapUrl(l))}" target="_blank" rel="noopener">${esc(liveWhere(l))}</a>`:`<span class="muted">${esc(liveWhere(l))}</span>`}${gpsHtml(l)}</span></div>
     <div class="facts">
       <div class="fact"><div class="k">Fuel</div><div class="v" style="font-size:.95rem">${fuel!=null?`<span class="fuelbar" aria-hidden="true"><i style="width:${Math.max(0,Math.min(100,fuel))}%"></i></span> ${fuel}%`:'—'}</div></div>
       <div class="fact"><div class="k">Check engine</div><div class="v" style="font-size:.95rem;${l.milOn?'color:var(--bad);font-weight:700':''}">${l.milOn?'On':'Off'}</div></div>
@@ -2921,7 +2932,7 @@ function trackingHtml(v){
       <span class="muted" style="font-size:.84rem;margin-left:auto">${td&&td.trips?`${trips.length} trip${trips.length===1?'':'s'} · ${miles.toFixed(1)} mi · ${durTxt(driveMs)} driving`:''}</span>
     </div>
     ${!td||td.loading&&!td.trips?'<p class="muted" style="font-size:.88rem">Loading trips…</p>':td.error&&!td.trips?`<div class="notice bad">${esc(td.error)}</div>`:!trips.length?`<p class="muted" style="font-size:.88rem">No trips ${date===todayISO()?'yet today':'on '+esc(fmtDate(date))}.</p>`:`<div class="list trk-list">${timeline.map(x=>x.t
-      ?`<div class="row" style="cursor:default"><span class="t">${esc(clock(Date.parse(x.t.start)))}${x.t.end?` – ${esc(clock(Date.parse(x.t.end)))}`:' · driving now'}</span><span class="s">${x.t.miles!=null?`${(+x.t.miles).toFixed(1)} mi`:''}${x.t.end?` · ${esc(durTxt(Date.parse(x.t.end)-Date.parse(x.t.start)))}`:''}</span></div>`
+      ?`<div class="row" style="cursor:default"><span class="t">${esc(clock(Date.parse(x.t.start)))}${x.t.end?` – ${esc(clock(Date.parse(x.t.end)))}`:' · driving now'}</span><span class="s">${x.t.miles!=null?`${(+x.t.miles).toFixed(1)} mi`:''}${x.t.end?` · ${esc(durTxt(Date.parse(x.t.end)-Date.parse(x.t.start)))}`:''}</span>${x.t.eAddr?`<span class="s">${x.t.sAddr&&x.t.sAddr!==x.t.eAddr?`From ${esc(shortAddr(x.t.sAddr))} to `:'To '}${esc(shortAddr(x.t.eAddr))}</span>`:''}</div>`
       :`<button class="row trk-stop" data-act="${x.s.job?'openJob':'openCustomer'}" data-id="${x.s.job?x.s.job.id:x.s.customer.id}" data-stack="1"><span class="t">📍 ${esc(custLabel(x.s.customer))}${x.s.job?' <span class="pill paid">Job</span>':''}</span><span class="s">${esc(clock(x.s.arrive))}${x.s.leave?` – ${esc(clock(x.s.leave))} · ${esc(durTxt(x.s.leave-x.s.arrive))}`:date===todayISO()?' · here now':''}</span></button>`).join('')}</div>`}
     ${td&&td.error&&td.trips?`<p class="hint" style="color:var(--bad)">${esc(td.error)}</p>`:''}
     <div class="btnrow fleet-manage"><button class="btn sm ghost" data-act="trkUnlink" data-vid="${v.id}">Unlink Bouncie device</button></div>
@@ -2937,7 +2948,7 @@ function fleetLiveHtml(){
   return `<section class="panel trk" style="display:flex;flex-direction:column;gap:12px">
     <div class="panel-head" style="margin:0"><h2>Where the trucks are</h2><span class="muted" style="font-size:.8rem">Live from Bouncie</span></div>
     ${mapBox('fleet', true)}
-    <div class="list">${rows.map(({l,v,st})=>`<button class="row" ${v?`data-act="openVehicle" data-id="${v.id}"`:`data-act="trkPick" data-imei="${esc(l.imei)}"`}><span class="t">${esc(v?vehName(v):devLabel(l))} <span class="trk-chip ${st.cls}">${esc(st.short)}</span>${l.milOn?' <span class="pill overdue">Check engine</span>':''}</span><span class="s">${esc(liveWhere(l))}${l.statsAt?` · ${esc(ago(l.statsAt))}`:''}${l.fuel!=null?` · fuel ${Math.round(+l.fuel)}%`:''}</span><span class="r">${v?'':'<span class="pill partial">Not linked</span>'}</span></button>`).join('')}</div>
+    <div class="list">${rows.map(({l,v,st})=>`<button class="row" ${v?`data-act="openVehicle" data-id="${v.id}"`:`data-act="trkPick" data-imei="${esc(l.imei)}"`}><span class="t">${esc(v?vehName(v):devLabel(l))} <span class="trk-chip ${st.cls}">${esc(st.short)}</span>${l.milOn?' <span class="pill overdue">Check engine</span>':''}</span><span class="s">${esc(liveWhere(l))}${l.statsAt?` · ${esc(ago(l.statsAt))}`:''}${l.fuel!=null?` · fuel ${Math.round(+l.fuel)}%`:''}</span>${liveGps(l)?`<span class="s">${gpsHtml(l)}</span>`:''}<span class="r">${v?'':'<span class="pill partial">Not linked</span>'}</span></button>`).join('')}</div>
     ${free.length?`<p class="hint">${free.length} Bouncie device${free.length===1?' isn\'t':'s aren\'t'} linked to a vehicle yet. Open the vehicle it's in and pick it under Live tracking.</p>`:''}
   </section>`;
 }

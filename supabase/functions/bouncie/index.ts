@@ -98,6 +98,68 @@ class Bouncie {
   }
 }
 
+/* ---------- addresses ---------- */
+// Bouncie only sends coordinates, so street addresses come from OpenStreetMap's Nominatim service.
+// Its rules: at most one request a second, a clear User-Agent, and cache results. Lookups are cached in
+// public.geo_cache by position rounded to about 11 m, and a parked truck keeps its address until it moves.
+const US: Record<string, string> = { Alabama: "AL", Alaska: "AK", Arizona: "AZ", Arkansas: "AR", California: "CA", Colorado: "CO", Connecticut: "CT", Delaware: "DE", "District of Columbia": "DC", Florida: "FL", Georgia: "GA", Hawaii: "HI", Idaho: "ID", Illinois: "IL", Indiana: "IN", Iowa: "IA", Kansas: "KS", Kentucky: "KY", Louisiana: "LA", Maine: "ME", Maryland: "MD", Massachusetts: "MA", Michigan: "MI", Minnesota: "MN", Mississippi: "MS", Missouri: "MO", Montana: "MT", Nebraska: "NE", Nevada: "NV", "New Hampshire": "NH", "New Jersey": "NJ", "New Mexico": "NM", "New York": "NY", "North Carolina": "NC", "North Dakota": "ND", Ohio: "OH", Oklahoma: "OK", Oregon: "OR", Pennsylvania: "PA", "Rhode Island": "RI", "South Carolina": "SC", "South Dakota": "SD", Tennessee: "TN", Texas: "TX", Utah: "UT", Vermont: "VT", Virginia: "VA", Washington: "WA", "West Virginia": "WV", Wisconsin: "WI", Wyoming: "WY" };
+const NEAR_MI = 0.02; // about 100 ft: closer than this to where the address was looked up, keep it
+const distMi = (a: number, b: number, c: number, d: number) => { const r = (x: number) => x * Math.PI / 180; const h = Math.sin(r(c - a) / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(r(d - b) / 2) ** 2; return 7917.6 * Math.asin(Math.min(1, Math.sqrt(h))); };
+function fmtAddr(a: Rec): string {
+  const road = a.road || a.pedestrian || a.residential || a.service || a.footway || a.highway || "";
+  const line1 = [a.house_number, road].filter(Boolean).join(" ") || a.amenity || a.shop || a.building || a.neighbourhood || "";
+  const town = a.city || a.town || a.village || a.hamlet || a.suburb || a.municipality || a.county || "";
+  const tail = [US[a.state] || a.state || "", a.postcode || ""].filter(Boolean).join(" ");
+  return [line1, town, tail].filter(Boolean).join(", ");
+}
+let lastGeo = 0;
+async function reverse(admin: SupabaseClient, lat: number, lon: number): Promise<string | null> {
+  if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) < 0.1) return null;
+  const key = `${lat.toFixed(4)},${lon.toFixed(4)}`;
+  const { data } = await admin.from("geo_cache").select("address").eq("key", key).maybeSingle();
+  if (data) return data.address || null;
+  const wait = 1100 - (Date.now() - lastGeo); if (wait > 0) await new Promise((res) => setTimeout(res, wait));
+  lastGeo = Date.now();
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=18&addressdetails=1`, { headers: { "User-Agent": "PureWash-app/1.0 (fleet tracking; info@purewash.net)", "Accept-Language": "en-US" } });
+    if (!r.ok) return null;
+    const j = await r.json();
+    const addr = j?.address ? fmtAddr(j.address) : "";
+    if (!addr) return null;
+    await admin.from("geo_cache").upsert({ key, address: addr, at: new Date().toISOString() });
+    return addr;
+  } catch { return null; }
+}
+// gives a live row an address: reuse the last one while the truck is within ~100 ft of where it was looked up
+async function fillAddress(admin: SupabaseClient, d: Rec, p: Rec | null, minGapMs = 0) {
+  if (d.lat == null || d.lon == null) return;
+  const near = (x: Rec | null) => !!(x && x.address && x.addrLat != null && distMi(+d.lat, +d.lon, +x.addrLat, +x.addrLon) < NEAR_MI);
+  if (near(d)) return;
+  if (near(p)) { d.address = p!.address; d.addrLat = p!.addrLat; d.addrLon = p!.addrLon; return; }
+  if (minGapMs && Date.now() - (Number(d.addrAt) || 0) < minGapMs) return; // while driving, don't look up on every breadcrumb
+  const a = await reverse(admin, +d.lat, +d.lon);
+  if (a) { d.address = a; d.addrLat = +d.lat; d.addrLon = +d.lon; d.addrAt = Date.now(); }
+}
+// trip start/end addresses, a few per run so the lookup service isn't hammered
+async function fillTripAddrs(admin: SupabaseClient, limit: number, ids?: string[]) {
+  let q = admin.from("vehicle_trips").select("id,data").order("started_at", { ascending: false }).limit(ids ? 200 : 60);
+  if (ids) q = q.in("id", ids);
+  const { data } = await q;
+  let n = 0;
+  for (const r of data || []) {
+    const d = r.data as Rec; let changed = false;
+    for (const [la, lo, k] of [["eLat", "eLon", "eAddr"], ["sLat", "sLon", "sAddr"]] as const) {
+      if (n >= limit) break;
+      if (d[k] || d[la] == null) continue;
+      const a = await reverse(admin, +d[la], +d[lo]); n++;
+      if (a) { d[k] = a; changed = true; }
+    }
+    if (changed) await admin.from("vehicle_trips").update({ data: d }).eq("id", r.id);
+    if (n >= limit) break;
+  }
+  return n;
+}
+
 /* ---------- live data ---------- */
 // Trims a Bouncie vehicle to what the app shows. Keeps the last known location if this update has none.
 function liveFrom(v: Rec, prev: Rec | null): Rec {
@@ -109,6 +171,7 @@ function liveFrom(v: Rec, prev: Rec | null): Rec {
     imei: String(v.imei || p.imei || ""), vin: String(v.vin || p.vin || "").toUpperCase(), nickName: String(v.nickName || p.nickName || ""),
     make: String(v.model?.make || p.make || ""), model: String(v.model?.name || p.model || ""), year: num(v.model?.year) ?? p.year ?? null,
     lat: lat ?? p.lat ?? null, lon: lon ?? p.lon ?? null, heading: num(loc.heading) ?? p.heading ?? null, address: loc.address ?? (lat !== null ? null : p.address ?? null),
+    ...(loc.address && lat !== null ? { addrLat: lat, addrLon: lon, addrAt: Date.now() } : {}),
     speed: num(s.speed) ?? 0, isRunning: s.isRunning === undefined ? !!p.isRunning : !!s.isRunning,
     odometer: num(s.odometer) ?? p.odometer ?? null, fuel: num(s.fuelLevel) ?? p.fuel ?? null,
     milOn: mil.milOn === undefined ? !!p.milOn : !!mil.milOn,
@@ -125,6 +188,7 @@ async function sync(b: Bouncie, admin: SupabaseClient, only?: string) {
   const { data: old } = ids.length ? await admin.from("vehicle_live").select("id,data").in("id", ids) : { data: [] };
   const prev = new Map((old || []).map((r) => [r.id, r.data as Rec]));
   const up = rows.map((v) => ({ id: "b-" + v.imei, data: liveFrom(v, prev.get("b-" + v.imei) || null), updated_at: new Date().toISOString() }));
+  for (const u of up) await fillAddress(admin, u.data, prev.get(u.id) || null);
   if (up.length) { const { error } = await admin.from("vehicle_live").upsert(up); if (error) throw new BError("Couldn't save vehicle data: " + error.message); }
   return up.length;
 }
@@ -144,7 +208,7 @@ async function webhook(b: Bouncie, admin: SupabaseClient, ev: Rec) {
   else if (t === "tripData") {
     const pts = (Array.isArray(ev.data) ? ev.data : []) as Rec[];
     const last = pts.filter((p) => p?.gps && num(p.gps.lat) !== null).sort((a, z) => at(a.timestamp) - at(z.timestamp)).pop();
-    if (last) { d.lat = Number(last.gps.lat); d.lon = Number(last.gps.lon); d.heading = num(last.gps.heading) ?? d.heading ?? null; d.speed = num(last.speed) ?? d.speed ?? 0; d.isRunning = true; d.address = null; d.statsAt = at(last.timestamp); }
+    if (last) { d.lat = Number(last.gps.lat); d.lon = Number(last.gps.lon); d.heading = num(last.gps.heading) ?? d.heading ?? null; d.speed = num(last.speed) ?? d.speed ?? 0; d.isRunning = true; d.statsAt = at(last.timestamp); await fillAddress(admin, d, null, 45_000); }
   }
   else if (t === "mil") { const on = String(ev.mil?.value || "").toUpperCase() === "ON" || ev.mil?.milOn === true; d.milOn = on; if (Array.isArray(ev.mil?.dtcCodes)) d.dtcs = ev.mil.dtcCodes.slice(0, 20).map((c: unknown) => ({ code: String(c), name: "" })); note(on ? "milOn" : "milOff"); }
   else if (t === "battery") { d.battery = String(ev.battery?.value || ev.battery?.status || d.battery || ""); note("battery", { value: d.battery }); }
@@ -194,6 +258,11 @@ async function saveTrips(admin: SupabaseClient, imei: string, list: Rec[]) {
       idleSec: num(t.totalIdleDuration), fuel: num(t.fuelConsumed), startOdo: num(t.startOdometer), endOdo: num(t.endOdometer), tz: String(t.timeZone || ""),
       sLat: ends.s?.[0] ?? null, sLon: ends.s?.[1] ?? null, eLat: ends.e?.[0] ?? null, eLon: ends.e?.[1] ?? null } };
   }).filter((r) => r.data.end); // only finished trips
+  if (rows.length) { // keep start/end addresses already looked up
+    const { data: old } = await admin.from("vehicle_trips").select("id,data").in("id", rows.map((r) => r.id));
+    const was = new Map((old || []).map((o) => [o.id, o.data as Rec]));
+    for (const r of rows) { const o = was.get(r.id); if (o) { if (o.eAddr) (r.data as Rec).eAddr = o.eAddr; if (o.sAddr) (r.data as Rec).sAddr = o.sAddr; } }
+  }
   for (let i = 0; i < rows.length; i += 200) await admin.from("vehicle_trips").upsert(rows.slice(i, i + 200));
   return rows.length;
 }
@@ -230,7 +299,15 @@ async function trips(b: Bouncie, admin: SupabaseClient, imei: string, date: stri
   const { start, end } = dayRange(date);
   const list = await fetchTrips(b, imei, Date.parse(start), Math.min(Date.parse(end), Date.now()));
   await saveTrips(admin, imei, list);
+  const ids = list.map((t) => String(t.transactionId || "")).filter(Boolean);
+  const addrs = new Map<string, Rec>();
+  if (ids.length) {
+    await fillTripAddrs(admin, 40, ids);
+    const { data: saved } = await admin.from("vehicle_trips").select("id,data").in("id", ids);
+    (saved || []).forEach((r) => addrs.set(r.id, r.data as Rec));
+  }
   return list.map((t) => ({
+    sAddr: addrs.get(String(t.transactionId))?.sAddr || "", eAddr: addrs.get(String(t.transactionId))?.eAddr || "",
     id: String(t.transactionId || ""), start: t.startTime || null, end: t.endTime || null,
     miles: num(t.distance), avgMph: num(t.averageSpeed), maxMph: num(t.maxSpeed) !== null ? Math.round(Number(t.maxSpeed)) : null,
     idleSec: num(t.totalIdleDuration), fuel: num(t.fuelConsumed), hardBrakes: num(t.hardBrakingCount) || 0, hardAccels: num(t.hardAccelerationCount) || 0,
@@ -267,6 +344,7 @@ async function runSync(b: Bouncie, admin: SupabaseClient, force = false) {
   const st = (await state(admin, "bouncie:sync")) || {};
   try {
     const n = await sync(b, admin);
+    try { await fillTripAddrs(admin, 6); } catch (_) { /* addresses can wait for the next run */ }
     let trips = 0, lastTrips = st.lastTrips || 0;
     if (force || Date.now() - lastTrips > 15 * 60000) { trips = await backfill(b, admin, st.backfilled ? 2 : 30); lastTrips = Date.now(); }
     await putState(admin, "bouncie:sync", { ...st, lastRun: Date.now(), lastError: null, devices: n, lastTrips, backfilled: true });
