@@ -518,7 +518,7 @@ img{max-width:100%}
 .mapframe{width:100%;aspect-ratio:16/10;border:0;display:block;background:var(--surface-2)}
 /* role-based visibility */
 body.role-crew .office-only,
-body.role-crew #tb-msg, body.role-crew #tb-rep,
+body.role-crew #tb-msg, body.role-crew #tb-rep, body.role-crew #tb-wb,
 body.role-crew [data-act="newJob"], body.role-crew [data-act="newCustomer"], body.role-crew [data-act="editCustomer"],
 body.role-crew [data-act="editJob"], body.role-crew [data-act="newInvoice"], body.role-crew [data-act="invoiceFromJob"],
 body.role-crew [data-act="openInvoice"], body.role-crew [data-act="calNew"], body.role-crew [data-act="calBookCust"],
@@ -867,7 +867,7 @@ html.drawer-open,html.drawer-open body{overflow:hidden}
 .bubble.out{background:var(--accent-soft);border-radius:12px 12px 4px 12px}
 .tmeta{font-size:.7rem;color:var(--muted)}
 .pill.text-in{background:var(--mark-soft);color:var(--mark-ink);border-color:transparent}
-#tb-msg,#tb-fleet{position:relative}
+#tb-msg,#tb-fleet,#tb-wb{position:relative}
 .tb-dot{position:absolute;top:2px;right:0;background:#C8372D;color:#fff;border-radius:999px;font-size:.62rem;font-weight:700;min-width:16px;height:16px;padding:0 4px;display:grid;place-items:center}
 /* sign-in */
 .auth{min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:var(--side-bg);padding-block:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
@@ -880,6 +880,53 @@ html.drawer-open,html.drawer-open body{overflow:hidden}
 .team-row select{width:auto}
 .act-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;padding:8px 0;border-top:1px solid var(--line);font-size:.86rem}
 .act-row:first-child{border-top:0}
+
+/* whiteboard */
+:root{--n-yellow:#FFF6C9;--n-yellow-e:#E3C65A;--n-blue:#E1ECFB;--n-blue-e:#7FA3DA;--n-green:#E2F2E4;--n-green-e:#79B585;--n-pink:#FBE3EA;--n-pink-e:#DC8CA4;--n-purple:#ECE6FA;--n-purple-e:#9B89D6;--n-gray:#EEF0F3;--n-gray-e:#A8B0BC;--n-ink:#1F2733}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--n-yellow:#3A3317;--n-yellow-e:#B8973A;--n-blue:#1B2B44;--n-blue-e:#5E86C6;--n-green:#18301F;--n-green-e:#4F9A60;--n-pink:#3A1D27;--n-pink-e:#BF6B84;--n-purple:#2A2342;--n-purple-e:#8572C8;--n-gray:#232C38;--n-gray-e:#6C7787;--n-ink:#E6EBF2}}
+:root[data-theme="dark"]{--n-yellow:#3A3317;--n-yellow-e:#B8973A;--n-blue:#1B2B44;--n-blue-e:#5E86C6;--n-green:#18301F;--n-green-e:#4F9A60;--n-pink:#3A1D27;--n-pink-e:#BF6B84;--n-purple:#2A2342;--n-purple-e:#8572C8;--n-gray:#232C38;--n-gray-e:#6C7787;--n-ink:#E6EBF2}
+.wb-tools{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.wb-tools .search{flex:1 1 260px;max-width:420px} .wb-tools .search input{width:100%}
+.wb-board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(272px,1fr);gap:14px;overflow-x:auto;padding-bottom:10px;align-items:start;scroll-snap-type:x proximity;overscroll-behavior-x:contain}
+@media(max-width:700px){.wb-board{grid-auto-columns:86%;margin:0 -16px;padding:0 16px 10px;scroll-padding:0 16px}}
+.wb-col{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r);padding:10px;display:flex;flex-direction:column;gap:8px;min-height:120px;scroll-snap-align:start;transition:border-color .12s,background .12s}
+.wb-col.over{border-color:var(--accent);background:var(--accent-soft)}
+.wb-col-h{display:flex;align-items:center;gap:8px;padding:2px 2px 4px}
+.wb-col-h h2{font-size:.95rem;flex:1;min-width:0;overflow-wrap:anywhere}
+.wb-n{font-family:var(--f-mono);font-size:.76rem;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:0 8px}
+.wb-col-h .icon-btn{width:30px;height:30px;font-size:1.1rem;color:var(--muted)}
+.wb-notes{display:flex;flex-direction:column;gap:8px}
+.wb-note{position:relative;display:flex;gap:8px;align-items:flex-start;background:var(--n-yellow);color:var(--n-ink);border:1px solid transparent;border-left:4px solid var(--n-yellow-e);border-radius:8px;padding:9px 10px 9px 8px;box-shadow:var(--card-shadow);cursor:grab}
+.wb-note.c-blue{background:var(--n-blue);border-left-color:var(--n-blue-e)} .wb-note.c-green{background:var(--n-green);border-left-color:var(--n-green-e)}
+.wb-note.c-pink{background:var(--n-pink);border-left-color:var(--n-pink-e)} .wb-note.c-purple{background:var(--n-purple);border-left-color:var(--n-purple-e)}
+.wb-note.c-gray{background:var(--n-gray);border-left-color:var(--n-gray-e)}
+.wb-note.dragging{opacity:.4}
+.wb-note.drop-before::before{content:"";position:absolute;left:0;right:0;top:-6px;height:3px;border-radius:2px;background:var(--accent)}
+.wb-note.done{opacity:.6} .wb-note.done .wb-t{text-decoration:line-through}
+.wb-check{flex:none;width:22px;height:22px;margin-top:1px;border-radius:50%;border:1.6px solid currentColor;background:transparent;color:inherit;opacity:.7;display:grid;place-items:center;padding:0;cursor:pointer}
+.wb-check svg{width:14px;height:14px} .wb-check[aria-pressed="true"]{background:var(--good);border-color:var(--good);color:#fff;opacity:1}
+.wb-check:hover{opacity:1}
+.wb-open{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;background:none;border:0;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.wb-t{font-weight:650;overflow-wrap:anywhere}
+.wb-b{font-size:.86rem;white-space:pre-line;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;opacity:.9}
+.wb-meta{display:flex;flex-wrap:wrap;gap:5px 8px;align-items:center;margin-top:2px;font-size:.76rem}
+.wb-meta svg{width:13px;height:13px;flex:none}
+.wb-meta > span{display:inline-flex;align-items:center;gap:4px}
+.wb-due{border-radius:999px;padding:1px 8px;font-weight:650;background:rgba(0,0,0,.06)}
+.wb-due.overdue{background:var(--bad);color:#fff} .wb-due.today{background:var(--warn);color:#fff} .wb-due.soon{background:var(--accent);color:var(--accent-ink)}
+.wb-cust,.wb-lock{opacity:.85}
+.wb-av{margin-left:auto;width:22px;height:22px;border-radius:50%;justify-content:center;background:var(--accent);color:var(--accent-ink);font-size:.66rem;font-weight:700}
+.wb-empty{margin:4px 2px;color:var(--muted);font-size:.85rem}
+.wb-add{display:flex;align-items:center;gap:6px;border:1px dashed var(--line);background:transparent;border-radius:8px;padding:8px 10px;color:var(--muted);font:inherit;font-size:.86rem;font-weight:600;cursor:pointer}
+.wb-add:hover{border-color:var(--accent);color:var(--accent)} .wb-add svg{width:15px;height:15px}
+.wb-hint{margin-top:6px}
+.wb-colors{border:0;padding:0;margin:0;display:flex;gap:10px;flex-wrap:wrap}
+.wb-colors legend{font-size:.76rem;font-weight:650;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;margin-bottom:6px;padding:0}
+.wb-sw{width:32px;height:32px;border-radius:50%;background:var(--n-yellow);border:2px solid var(--n-yellow-e);cursor:pointer;position:relative}
+.wb-sw.c-blue{background:var(--n-blue);border-color:var(--n-blue-e)} .wb-sw.c-green{background:var(--n-green);border-color:var(--n-green-e)} .wb-sw.c-pink{background:var(--n-pink);border-color:var(--n-pink-e)} .wb-sw.c-purple{background:var(--n-purple);border-color:var(--n-purple-e)} .wb-sw.c-gray{background:var(--n-gray);border-color:var(--n-gray-e)}
+.wb-sw input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.wb-sw:has(input:checked){outline:3px solid var(--accent);outline-offset:2px}
+.wb-sw:has(input:focus-visible){outline:3px solid var(--accent);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -897,6 +944,7 @@ html.drawer-open,html.drawer-open body{overflow:hidden}
       <div class="brand brand-img"><span class="logo-card" id="logo2"></span><span class="sr" data-bizname>Your Window Co.</span></div>
       <div class="spacer"></div>
       <button class="icon-btn" data-act="nav" data-view="fleet" aria-label="Fleet" id="tb-fleet"></button>
+      <button class="icon-btn" data-act="nav" data-view="whiteboard" aria-label="Whiteboard" id="tb-wb"></button>
       <button class="icon-btn" data-act="nav" data-view="reports" aria-label="Reports" id="tb-rep"></button>
       <button class="icon-btn" data-act="nav" data-view="messages" aria-label="Messages" id="tb-msg"></button>
       <button class="icon-btn" data-act="nav" data-view="settings" aria-label="Settings" id="tb-set"></button>
@@ -937,6 +985,10 @@ const I = {
   camera:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
   download:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
   mail:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg>',
+  board:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="1.5"/><path d="M8 21l2-4M16 21l-2-4"/><path d="M7 8.5h6M7 12h9"/></svg>',
+  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+  lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9.5" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
   upload:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5M7 10l5-5 5 5M5 20h14"/></svg>',
 };
 const LOGO = '<svg class="logo" viewBox="0 0 34 34" aria-hidden="true"><rect x="1" y="1" width="32" height="32" rx="7" fill="var(--accent)"/><rect x="7" y="7" width="20" height="20" rx="1.5" fill="none" stroke="var(--accent-ink)" stroke-width="2"/><path d="M17 7v20M7 17h20" stroke="var(--accent-ink)" stroke-width="2"/><path d="M9 25 25 9" stroke="var(--mark)" stroke-width="3.2" stroke-linecap="round"/></svg>';
@@ -988,7 +1040,7 @@ const SOURCES = ['Referral','Google','Facebook','Nextdoor','Yard sign','Door han
 const PAY_METHODS = ['Card','Check','Cash','Zelle','Venmo','ACH','Other'];
 
 /* ---------- state ---------- */
-const S = {phSel:{scope:null, ids:new Set(), confirm:false}, phAll:new Set(), qbo:null, timeoff:[], customer_events:[], actFilter:'all', actOpen:null, wx:null, customers:[], jobs:[], invoices:[], photos:[], messages:[], voicemails:[], vmFilter:'all', vmLimit:50, vmConfirm:null, vmBusy:new Set(), vehicles:[], vehicle_logs:[], settingsDoc:null, view:'today',
+const S = {board:[], wb:{q:'', f:'all', done:false, lastList:null, confirmDel:null}, phSel:{scope:null, ids:new Set(), confirm:false}, phAll:new Set(), qbo:null, timeoff:[], customer_events:[], actFilter:'all', actOpen:null, wx:null, customers:[], jobs:[], invoices:[], photos:[], messages:[], voicemails:[], vmFilter:'all', vmLimit:50, vmConfirm:null, vmBusy:new Set(), vehicles:[], vehicle_logs:[], settingsDoc:null, view:'today',
   jobFilter:'upcoming', jobQuery:'', custQuery:'', custStatus:'All', photoQuery:'', invFilter:'Open', invQuery:'', msgQuery:'', msgChan:'all', msgTab:'conv', rep:{id:'summary', period:'ytd', from:'', to:''}, cal:{mode:'month', anchor:'', sel:null, showQuotes:true}, settingsDirty:false, dbState:'connecting',
   canWrite:null, canAdmin:false, uid:null, assetsOn:true, downloadsOn:true, role:null, profile:null, team:[], activity:null, integ:{email:false, sms:false}, sel:{jobs:new Set(), invoices:new Set()}, _visible:{jobs:[], invoices:[]}, setTab:'general', wipe:{open:false, typed:'', photos:false, messages:false, busy:false, result:null}, api:{loaded:false, loading:false, data:null, busy:{}, err:null}, mapsKey:null};
 // data, photo storage and downloads are defined in the Supabase data layer below
@@ -1274,11 +1326,163 @@ function svButtons(c, small){
   return `<a class="${cls}" href="${esc(L.street)}" target="_blank" rel="noopener">${I.person} Street View</a>`+
     (L.directions?`<a class="${cls}" href="${esc(L.directions)}" target="_blank" rel="noopener">${I.route} Directions</a>`:'');
 }
+/* ---------- whiteboard: lists of notes and reminders (owner and office) ---------- */
+I.whiteboard=I.board;
+const WB_COLORS=[['yellow','Yellow'],['blue','Blue'],['green','Green'],['pink','Pink'],['purple','Purple'],['gray','Gray']];
+const wbLists = () => S.board.filter(x=>x.kind==='list').sort((a,b)=>(+a.order||0)-(+b.order||0) || String(a.name).localeCompare(String(b.name)));
+const wbNotes = () => S.board.filter(x=>x.kind==='note');
+// a note in a list that was deleted shows in the first list
+function wbListOf(n){ const ls=wbLists(); return ls.some(l=>l.id===n.listId) ? n.listId : (ls[0]&&ls[0].id); }
+const wbMine = n => n.assignee ? n.assignee===S.uid : n.by===S.uid;
+function wbDue(n){
+  if(!n.due || n.done) return null;
+  const t=todayISO();
+  if(n.due<t) return 'overdue';
+  if(n.due===t) return (n.dueTime && n.dueTime < new Date().toTimeString().slice(0,5)) ? 'overdue' : 'today';
+  return n.due<=addDays(t,3) ? 'soon' : 'later';
+}
+const wbDueText = n => { const st=wbDue(n); if(!st) return ''; const tm=n.dueTime?` ${fmtTime(n.dueTime)}`:'';
+  if(st==='today') return `Today${tm}`; if(st==='overdue') return n.due===todayISO()?`Overdue · ${fmtTime(n.dueTime)}`:`Overdue · ${fmtDateShort(n.due)}`;
+  if(n.due===addDays(todayISO(),1)) return `Tomorrow${tm}`; return fmtDateShort(n.due)+tm; };
+const fmtDateShort = d => parseISO(d).toLocaleDateString('en-US',{month:'short',day:'numeric'})+(d.slice(0,4)!==todayISO().slice(0,4)?`, ${d.slice(0,4)}`:'');
+function wbDueMine(){ return isOffice() ? wbNotes().filter(n=>wbMine(n) && ['overdue','today'].includes(wbDue(n))) : []; }
+const wbMembers = () => S.team.filter(m=>m.active!==false && ['owner','office'].includes(m.role)).sort((a,b)=>String(a.full_name||a.email).localeCompare(String(b.full_name||b.email)));
+const wbWho = uid => { const m=S.team.find(x=>x.id===uid); return m ? (m.full_name||m.email||'Someone') : 'Former user'; };
+const wbInit = uid => { const n=wbWho(uid).trim().split(/\s+/); return ((n[0]||'')[0]||'?').toUpperCase()+((n[1]||'')[0]||'').toUpperCase(); };
+function wbFiltered(){
+  const q=(S.wb.q||'').trim().toLowerCase(); const in7=addDays(todayISO(),7);
+  return wbNotes().filter(n=>{
+    if(n.done && !S.wb.done) return false;
+    if(S.wb.f==='mine' && !wbMine(n)) return false;
+    if(S.wb.f==='due' && (!n.due || n.done || n.due>in7)) return false;
+    if(q){ const c=n.customerId?cust(n.customerId):null; const hay=[n.title,n.body,c?custLabel(c):'',n.assignee?wbWho(n.assignee):''].join(' ').toLowerCase(); if(!q.split(/\s+/).every(w=>hay.includes(w))) return false; }
+    return true;
+  });
+}
+const wbSort = (a,b) => (!!a.done-!!b.done) || (+a.order||0)-(+b.order||0) || (+a.createdAt||0)-(+b.createdAt||0);
+function wbCard(n){
+  const st=wbDue(n); const c=n.customerId?cust(n.customerId):null;
+  return `<article class="wb-note c-${esc(n.color||'yellow')}${n.done?' done':''}" draggable="true" data-wbnote="${esc(n.id)}">
+    <button type="button" class="wb-check" data-act="wbDone" data-id="${esc(n.id)}" aria-pressed="${!!n.done}" aria-label="${n.done?'Mark not done':'Mark done'}: ${esc(n.title||'note')}">${n.done?I.check:''}</button>
+    <button type="button" class="wb-open" data-act="wbEdit" data-id="${esc(n.id)}">
+      ${n.title?`<span class="wb-t">${hl(n.title,S.wb.q)}</span>`:''}
+      ${n.body?`<span class="wb-b">${hl(n.body,S.wb.q)}</span>`:''}
+      ${(st||c||n.assignee||n.private)?`<span class="wb-meta">
+        ${st?`<span class="wb-due ${st}">${I.clock}${esc(wbDueText(n))}</span>`:''}
+        ${c?`<span class="wb-cust">${I.person}${esc(custLabel(c))}</span>`:''}
+        ${n.private?`<span class="wb-lock" title="Only you can see this note">${I.lock}Only me</span>`:''}
+        ${n.assignee?`<span class="wb-av" title="Assigned to ${esc(wbWho(n.assignee))}">${esc(wbInit(n.assignee))}</span>`:''}
+      </span>`:''}
+    </button>
+  </article>`;
+}
+function viewWhiteboard(){
+  if(!isOffice()) return emptyBox('Whiteboard is for the office','Ask the owner if you need access.');
+  const lists=wbLists(); const shown=wbFiltered(); const all=wbNotes();
+  const mine=all.filter(n=>!n.done && wbMine(n)).length, in7=all.filter(n=>!n.done && n.due && n.due<=addDays(todayISO(),7)).length, doneN=all.filter(n=>n.done).length;
+  const filtering = S.wb.q.trim() || S.wb.f!=='all';
+  return `<div class="page-head"><div><p class="eyebrow">Notes & reminders</p><h1>Whiteboard</h1></div><div class="actions"><button class="btn" data-act="wbNewList">${I.plus} List</button><button class="btn primary" data-act="wbNew">${I.plus} Note</button></div></div>
+  <div class="wb-tools">
+    <div class="search"><label class="sr" for="wb-q">Search notes</label><input type="search" id="wb-q" autocomplete="off" placeholder="Search notes, customers, people…" value="${esc(S.wb.q)}"></div>
+    <div class="chips">${[['all','All',all.filter(n=>!n.done).length],['mine','Mine',mine],['due','Due in 7 days',in7]].map(([k,l,c])=>`<button class="chip" data-act="wbFilter" data-f="${k}" aria-pressed="${S.wb.f===k}">${l}<span class="n">${c}</span></button>`).join('')}
+      <button class="chip" data-act="wbShowDone" aria-pressed="${S.wb.done}">Show completed<span class="n">${doneN}</span></button></div>
+  </div>
+  ${!lists.length?`<section class="panel">${emptyBox('No lists yet','Lists group your notes, for example Pipeline, Billing reminders and Notes.','wbNewList','Add a list')}</section>`:`
+  <div class="wb-board" id="wb-board">${lists.map(l=>{
+    const ns=shown.filter(n=>wbListOf(n)===l.id).sort(wbSort);
+    return `<section class="wb-col" data-wblist="${esc(l.id)}" aria-label="${esc(l.name)}">
+      <div class="wb-col-h"><h2>${esc(l.name)}</h2><span class="wb-n">${ns.filter(n=>!n.done).length}</span><button class="icon-btn" data-act="wbEditList" data-id="${esc(l.id)}" aria-label="Rename, move or delete ${esc(l.name)}">⋯</button></div>
+      <div class="wb-notes">${ns.map(wbCard).join('') || `<p class="wb-empty">${filtering?'Nothing matches here.':'No notes yet.'}</p>`}</div>
+      <button class="wb-add" data-act="wbNew" data-list="${esc(l.id)}">${I.plus} Add note</button>
+    </section>`; }).join('')}</div>
+  <p class="hint wb-hint">Drag notes between lists or up and down to reorder (on a phone, open the note and change its list). Check the circle when something's done. A badge on Whiteboard counts your notes that are due today or overdue.</p>`}`;
+}
+function wbNotice(){
+  const list=wbDueMine(); if(!list.length) return '';
+  const od=list.filter(n=>wbDue(n)==='overdue').length;
+  return `<div class="notice" style="align-items:center;flex-wrap:wrap">${I.board.replace('<svg','<svg style="width:20px;height:20px;flex:none"')}<span><strong>Whiteboard:</strong> ${list.slice(0,3).map(n=>esc(n.title||String(n.body||'').split('\n')[0].slice(0,40)||'Note')).join('; ')}${list.length>3?` and ${list.length-3} more`:''} ${od?`(${od} overdue)`:'due today'}.</span><button class="btn sm" data-act="wbMine" style="margin-left:auto">Open whiteboard</button></div>`;
+}
+function wbNoteDrawer({id, listId}){
+  const n = id ? STORE.board.get(id) : {kind:'note', title:'', body:'', listId:listId||(S.wb.lastList&&STORE.board.has(S.wb.lastList)?S.wb.lastList:(wbLists()[0]||{}).id), color:'yellow', due:'', dueTime:'', assignee:'', customerId:'', private:false, by:S.uid};
+  if(!n) return null;
+  const mineAuthor = !id || n.by===S.uid;
+  const members=wbMembers(); const lid=wbListOf(n);
+  return {title:id?'Edit note':'New note', body:`
+    <form data-form="wbNote" data-id="${esc(id||'')}" style="display:flex;flex-direction:column;gap:14px">
+      <div class="field"><label for="wb-title">Title</label><input type="text" id="wb-title" name="title" value="${esc(n.title||'')}" maxlength="140" placeholder="Follow up with Smith on gutter quote"></div>
+      <div class="field"><label for="wb-body">Details</label><textarea id="wb-body" name="body" rows="5" maxlength="5000" placeholder="Anything worth remembering">${esc(n.body||'')}</textarea></div>
+      <div class="fgrid" style="grid-template-columns:1fr 1fr;gap:12px">
+        <div class="field"><label for="wb-list">List</label><select id="wb-list" name="listId">${wbLists().map(l=>`<option value="${esc(l.id)}" ${l.id===lid?'selected':''}>${esc(l.name)}</option>`).join('')}</select></div>
+        <div class="field"><label for="wb-who">Assigned to</label><select id="wb-who" name="assignee"><option value="">Nobody</option>${members.map(m=>`<option value="${esc(m.id)}" ${n.assignee===m.id?'selected':''}>${esc(m.full_name||m.email)}${m.id===S.uid?' (me)':''}</option>`).join('')}${n.assignee&&!members.some(m=>m.id===n.assignee)?`<option value="${esc(n.assignee)}" selected>${esc(wbWho(n.assignee))}</option>`:''}</select></div>
+      </div>
+      <div class="fgrid" style="grid-template-columns:1fr 1fr;gap:12px">
+        <div class="field"><label for="wb-due">Remind me on</label><input type="date" id="wb-due" name="due" value="${esc(n.due||'')}"></div>
+        <div class="field"><label for="wb-time">Time (optional)</label><input type="time" id="wb-time" name="dueTime" value="${esc(n.dueTime||'')}"></div>
+      </div>
+      ${customerSelect('wb-cust', n.customerId||'')}
+      <fieldset class="wb-colors"><legend>Color</legend>${WB_COLORS.map(([k,l])=>`<label class="wb-sw c-${k}"><input type="radio" name="color" value="${k}" ${(n.color||'yellow')===k?'checked':''}><span class="sr">${l}</span></label>`).join('')}</fieldset>
+      ${mineAuthor?`<label class="chk-row" for="wb-priv" style="font-weight:500"><input type="checkbox" id="wb-priv" name="private" ${n.private?'checked':''}> Only me: no one else can see this note</label>`
+        :`<p class="hint">Written by ${esc(wbWho(n.by))}${n.createdAt?` on ${esc(fmtDate(iso(new Date(n.createdAt))))}`:''}.</p>`}
+      <div class="btnrow"><button class="btn primary" type="submit">${id?'Save':'Add note'}</button>${id?'':'<button class="btn" type="button" data-act="close">Cancel</button>'}
+        ${id?`<button class="btn" type="button" data-act="wbDone" data-id="${esc(id)}" data-close="1">${n.done?'Mark not done':'Mark done'}</button>`:''}
+        ${n.customerId&&cust(n.customerId)?`<button class="btn" type="button" data-act="openCustomer" data-id="${esc(n.customerId)}" data-stack="1">Open customer</button>`:''}
+        ${id?`<button class="btn danger" type="button" data-act="wbDel" data-id="${esc(id)}" style="margin-left:auto">${S.wb.confirmDel===id?'Tap again to delete':'Delete'}</button>`:''}</div>
+    </form>`};
+}
+function wbListDrawer({id}){
+  const l = id ? STORE.board.get(id) : {kind:'list', name:''};
+  if(!l) return null;
+  const others=wbLists().filter(x=>x.id!==id); const idx=wbLists().findIndex(x=>x.id===id);
+  const count=id?wbNotes().filter(n=>wbListOf(n)===id).length:0;
+  return {title:id?'Edit list':'New list', body:`
+    <form data-form="wbList" data-id="${esc(id||'')}" style="display:flex;flex-direction:column;gap:14px">
+      <div class="field"><label for="wbl-name">Name</label><input type="text" id="wbl-name" name="name" value="${esc(l.name||'')}" maxlength="60" required placeholder="Estimates to send"></div>
+      <div class="btnrow"><button class="btn primary" type="submit">${id?'Save':'Add list'}</button><button class="btn" type="button" data-act="close">Cancel</button></div>
+    </form>
+    ${id?`<div class="panel" style="margin-top:18px;display:flex;flex-direction:column;gap:12px">
+      <h3 style="font-size:.95rem">Position</h3>
+      <div class="btnrow"><button class="btn sm" data-act="wbMoveList" data-id="${esc(id)}" data-dir="-1" ${idx<=0?'disabled':''}>‹ Move left</button><button class="btn sm" data-act="wbMoveList" data-id="${esc(id)}" data-dir="1" ${idx>=wbLists().length-1?'disabled':''}>Move right ›</button></div>
+      <h3 style="font-size:.95rem;margin-top:6px">Delete list</h3>
+      ${others.length?`<div class="field"><label for="wbl-to">Move its ${count} note${count===1?'':'s'} to</label><select id="wbl-to">${others.map(o=>`<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('')}</select></div>
+        <div><button class="btn danger sm" data-act="wbDelList" data-id="${esc(id)}">${S.wb.confirmDel===id?'Tap again to delete':'Delete list'}</button></div>`
+        :`<p class="hint">This is your only list. Add another list before deleting this one.</p>`}
+    </div>`:''}`};
+}
+function wbNewOrder(listId, beforeId, skipId){
+  const ns=wbNotes().filter(n=>wbListOf(n)===listId && n.id!==skipId).sort((a,b)=>(+a.order||0)-(+b.order||0) || (+a.createdAt||0)-(+b.createdAt||0));
+  if(!ns.length) return 1;
+  const end=Math.max(...ns.map(n=>+n.order||0))+1;
+  if(!beforeId) return end;
+  const i=ns.findIndex(n=>n.id===beforeId); if(i<0) return end;
+  const after=+ns[i].order||0; return i===0 ? after-1 : ((+ns[i-1].order||0)+after)/2;
+}
+async function wbSave(id, data, prev, ok){
+  // turning a shared note private: re-create it under a new id so it disappears from everyone else's board right away
+  if(prev && !prev.private && data.private){
+    const nid=newId('board');
+    return write(async()=>{ await saveDoc('board', nid, data); await delDocSB('board', id); }, ok);
+  }
+  return write(()=>saveDoc('board', id, data), ok);
+}
+async function wbDrop(noteId, listId, beforeId){
+  const n=STORE.board.get(noteId); if(!n || (beforeId===noteId)) return;
+  const order=wbNewOrder(listId, beforeId, noteId);
+  if(wbListOf(n)===listId && +n.order===order) return;
+  await write(()=>saveDoc('board', noteId, {...n, listId, order, updatedAt:Date.now()}));
+}
+/* drag and drop (notes only; the calendar uses data-drag) */
+let wbDrag=null;
+function wbMark(col, before){ document.querySelectorAll('.wb-col.over,.wb-note.drop-before').forEach(x=>x.classList.remove('over','drop-before')); if(col) col.classList.add('over'); if(before) before.classList.add('drop-before'); }
+function wbBeforeAt(col, y){ return [...col.querySelectorAll('.wb-note:not(.dragging)')].find(el=>{ const r=el.getBoundingClientRect(); return y < r.top + r.height/2; }) || null; }
+document.addEventListener('dragstart', e=>{ const el=e.target.closest && e.target.closest('[data-wbnote]'); if(!el) return; wbDrag=el.dataset.wbnote; try{ e.dataTransfer.setData('text/plain', 'wb:'+wbDrag); e.dataTransfer.effectAllowed='move'; }catch(_){} requestAnimationFrame(()=>el.classList.add('dragging')); });
+document.addEventListener('dragover', e=>{ if(!wbDrag) return; const col=e.target.closest && e.target.closest('[data-wblist]'); if(!col) return; e.preventDefault(); try{ e.dataTransfer.dropEffect='move'; }catch(_){} wbMark(col, wbBeforeAt(col, e.clientY)); });
+document.addEventListener('drop', e=>{ if(!wbDrag) return; const col=e.target.closest && e.target.closest('[data-wblist]'); const id=wbDrag; wbDrag=null; if(!col){ wbMark(); return; } e.preventDefault(); const before=wbBeforeAt(col, e.clientY); wbMark(); wbDrop(id, col.dataset.wblist, before?before.dataset.wbnote:null); });
+document.addEventListener('dragend', ()=>{ if(!wbDrag && !document.querySelector('.wb-note.dragging')) return; wbDrag=null; wbMark(); document.querySelectorAll('.wb-note.dragging').forEach(x=>x.classList.remove('dragging')); });
 /* ---------- Supabase data layer ---------- */
 const SB_URL='https://quthcaplccvgpvlietyo.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF1dGhjYXBsY2N2Z3B2bGlldHlvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI3MTM4ODMsImV4cCI6MjEwODI4OTg4M30.C4vsmsN7LhahIbwiCGdAy3Cwbl7FVbXV3mMZaS5fN5A';
 let sb=null;
-const STORE={customers:new Map(), jobs:new Map(), invoices:new Map(), photos:new Map(), messages:new Map(), voicemails:new Map(), vehicles:new Map(), vehicle_logs:new Map(), timeoff:new Map(), customer_events:new Map()};
+const STORE={customers:new Map(), jobs:new Map(), invoices:new Map(), photos:new Map(), messages:new Map(), voicemails:new Map(), vehicles:new Map(), vehicle_logs:new Map(), timeoff:new Map(), customer_events:new Map(), board:new Map()};
 const genId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())+Math.random()).replace(/[^a-z0-9]/gi,'').slice(0,20);
 function pgErr(error){ const m=String(error&&error.message||''); if(error&&(error.code==='42501'||/row-level security|permission/i.test(m))) return {code:'invalid_argument', message:m}; if(/fetch|network/i.test(m)) return {code:'unavailable', message:m}; return {code:'unavailable', message:m}; }
 function applyLocal(col, id, body){ const m=STORE[col]; if(!m) return; if(body===null) m.delete(id); else m.set(id,{id,...body}); S[col]=[...m.values()]; scheduleRender(); }
@@ -1366,19 +1570,19 @@ applyTheme();
 try{ new MutationObserver(()=>{ if(getTheme()!=='system') applyTheme(); }).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']}); }catch(e){}
 
 /* ---------- shell ---------- */
-const NAV = [['today','Dashboard'],['calendar','Calendar'],['jobs','Jobs'],['customers','Customers'],['photos','Photos'],['fleet','Fleet'],['invoices','Invoices'],['messages','Messages'],['reports','Reports']];
+const NAV = [['today','Dashboard'],['calendar','Calendar'],['jobs','Jobs'],['customers','Customers'],['photos','Photos'],['fleet','Fleet'],['invoices','Invoices'],['messages','Messages'],['whiteboard','Whiteboard'],['reports','Reports']];
 function renderShell(){
   paintLogos();
-  const navBtn = ([v,l]) => { const badge = v==='invoices' ? S.invoices.filter(x=>invStatus(x)==='Overdue').length : v==='messages' ? inboxCount() : v==='fleet' ? fleetAttention().length : 0;
-    return `<button class="nav" data-act="nav" data-view="${v}" ${S.view===v?'aria-current="page"':''}>${I[v]}<span style="flex:1">${l}</span>${badge?`<span class="nav-badge" aria-label="${badge} ${v==='messages'?'unread':v==='fleet'?'need attention':'overdue'}">${badge}</span>`:''}</button>`; };
-  const nav = NAV.filter(([v])=> S.role!=='crew' || !['invoices','messages','reports'].includes(v));
-  const office = nav.filter(([v])=>['invoices','messages','reports'].includes(v));
-  $('#sidenav').innerHTML = `<div class="side-label">Field</div>${nav.filter(([v])=>!['invoices','messages','reports'].includes(v)).map(navBtn).join('')}${office.length?`<div class="side-label">Office</div>${office.map(navBtn).join('')}`:''}`;
+  const navBtn = ([v,l]) => { const badge = v==='invoices' ? S.invoices.filter(x=>invStatus(x)==='Overdue').length : v==='messages' ? inboxCount() : v==='fleet' ? fleetAttention().length : v==='whiteboard' ? wbDueMine().length : 0;
+    return `<button class="nav" data-act="nav" data-view="${v}" ${S.view===v?'aria-current="page"':''}>${I[v]}<span style="flex:1">${l}</span>${badge?`<span class="nav-badge" aria-label="${badge} ${v==='messages'?'unread':v==='fleet'?'need attention':v==='whiteboard'?'due or overdue':'overdue'}">${badge}</span>`:''}</button>`; };
+  const nav = NAV.filter(([v])=> S.role!=='crew' || !['invoices','messages','whiteboard','reports'].includes(v));
+  const office = nav.filter(([v])=>['invoices','messages','whiteboard','reports'].includes(v));
+  $('#sidenav').innerHTML = `<div class="side-label">Field</div>${nav.filter(([v])=>!['invoices','messages','whiteboard','reports'].includes(v)).map(navBtn).join('')}${office.length?`<div class="side-label">Office</div>${office.map(navBtn).join('')}`:''}`;
   $('#nav-settings').innerHTML = I.settings+'Settings'; S.view==='settings' ? $('#nav-settings').setAttribute('aria-current','page') : $('#nav-settings').removeAttribute('aria-current');
-  const tabs = NAV.filter(n=>n[0]!=='messages' && n[0]!=='reports' && n[0]!=='fleet' && !(S.role==='crew' && n[0]==='invoices'));
+  const tabs = NAV.filter(n=>n[0]!=='messages' && n[0]!=='reports' && n[0]!=='fleet' && n[0]!=='whiteboard' && !(S.role==='crew' && n[0]==='invoices'));
   $('#tabbar').style.gridTemplateColumns = `repeat(${tabs.length},1fr)`;
   $('#tabbar').innerHTML = tabs.map(([v,l])=>`<button class="tab" data-act="nav" data-view="${v}" ${S.view===v?'aria-current="page"':''}>${I[v]}${l}</button>`).join('');
-  { const u=S.role!=='crew'?inboxCount():0; $('#tb-msg').innerHTML=I.messages+(u?`<span class="tb-dot" aria-label="${u} unread">${u>9?'9+':u}</span>`:''); } { const n=fleetAttention().length; $('#tb-fleet').innerHTML=I.fleet+(n?`<span class="tb-dot" aria-label="${n} vehicle alerts">${n>9?'9+':n}</span>`:''); } $('#tb-rep').innerHTML=I.reports; $('#tb-set').innerHTML=I.settings;
+  { const u=S.role!=='crew'?inboxCount():0; $('#tb-msg').innerHTML=I.messages+(u?`<span class="tb-dot" aria-label="${u} unread">${u>9?'9+':u}</span>`:''); } { const n=fleetAttention().length; $('#tb-fleet').innerHTML=I.fleet+(n?`<span class="tb-dot" aria-label="${n} vehicle alerts">${n>9?'9+':n}</span>`:''); } { const n=wbDueMine().length; $('#tb-wb').innerHTML=I.board+(n?`<span class="tb-dot" aria-label="${n} notes due">${n>9?'9+':n}</span>`:''); } $('#tb-rep').innerHTML=I.reports; $('#tb-set').innerHTML=I.settings;
   document.querySelectorAll('[data-bizname]').forEach(el=>el.textContent=settings().businessName||'Your Window Co.'); paintLogos();
 }
 function banner(){
@@ -1389,8 +1593,8 @@ function banner(){
 function render(){
   renderShell();
   if(S.view==='settings' && S.settingsDirty && document.querySelector('#view form[data-form=settings]')){ if(drawerState && drawerState.detail) openDrawer(drawerState.kind, drawerState.args, true); return; }
-  if(S.role==='crew' && ['invoices','messages','reports'].includes(S.view)) S.view='today';
-  const v = {today:viewToday, calendar:viewCalendar, jobs:viewJobs, customers:viewCustomers, photos:viewPhotos, invoices:viewInvoices, messages:viewMessages, fleet:viewFleet, reports:viewReports, settings:viewSettings}[S.view] || viewToday;
+  if(S.role==='crew' && ['invoices','messages','whiteboard','reports'].includes(S.view)) S.view='today';
+  const v = {today:viewToday, calendar:viewCalendar, jobs:viewJobs, customers:viewCustomers, photos:viewPhotos, invoices:viewInvoices, messages:viewMessages, fleet:viewFleet, whiteboard:viewWhiteboard, reports:viewReports, settings:viewSettings}[S.view] || viewToday;
   const keepFocus = document.activeElement && document.activeElement.id && $('#view').contains(document.activeElement) ? document.activeElement.id : null;
   const sel = keepFocus ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
   const keepVals = S.view==='settings' ? [...document.querySelectorAll('#view input[id]:not([type=checkbox]):not([type=radio]):not([type=file])')].filter(i=>!i.closest('form[data-form=settings]') && i.value).map(i=>[i.id,i.value]) : [];
@@ -1477,6 +1681,7 @@ function viewToday(){
   ${vmNotice()}
   ${quoteRespNotice()}
   ${fleetNotice()}
+  ${wbNotice()}
   <section class="panel"><div class="panel-head"><h2>Today's route</h2><button class="btn ghost sm" data-act="nav" data-view="jobs">All jobs</button></div>
     ${todays.length ? `<div class="list">${todays.map(j=>jobRow(j)).join('')}</div>` : emptyBox('No jobs on the schedule today','Booked jobs show here in time order with the address, gate notes and a Street View link for the crew.', 'newJob','Schedule a job')}
     ${pastDue.length?`<div class="notice" style="margin-top:12px">${pastDue.length} past job${pastDue.length===1?' is':'s are'} still marked Scheduled. <button class="btn sm" data-act="jobFilter" data-f="upcoming" style="margin-left:auto">Review</button></div>`:''}
@@ -3578,6 +3783,8 @@ const DRAWERS = {
   vehicle(a){ return vehicleDrawer(a); },
   mileage(){ return mileageDrawer(); },
   vehicleForm(a){ return vehicleFormDrawer(a); },
+  wbNote(a){ return wbNoteDrawer(a); },
+  wbList(a){ return wbListDrawer(a); },
   timeoffForm({id, date}){
     const o = id ? STORE.timeoff.get(id) : {member:'', from:date||todayISO(), to:date||todayISO(), allDay:true, start:'08:00', end:'12:00', type:'Vacation', note:''};
     if(!o) return null; const names=teamNames(); const known=!o.member || names.includes(o.member);
@@ -3830,6 +4037,22 @@ function fillTemplate(text, cid, ctx={}){
 
 /* ---------- actions ---------- */
 const A = {
+  wbNew(d){ S.wb.confirmDel=null; stack.length=0; openDrawer('wbNote',{listId:d.list||null}); },
+  wbEdit(d){ if(!STORE.board.has(d.id)) return; S.wb.confirmDel=null; stack.length=0; openDrawer('wbNote',{id:d.id}); },
+  wbNewList(){ S.wb.confirmDel=null; stack.length=0; openDrawer('wbList',{}); },
+  wbEditList(d){ S.wb.confirmDel=null; stack.length=0; openDrawer('wbList',{id:d.id}); },
+  wbFilter(d){ S.wb.f=d.f; render(); },
+  wbShowDone(){ S.wb.done=!S.wb.done; render(); },
+  wbMine(){ S.wb.f='mine'; S.wb.q=''; S.view='whiteboard'; render(); window.scrollTo(0,0); },
+  async wbDone(d){ const n=STORE.board.get(d.id); if(!n) return; const done=!n.done;
+    if(await write(()=>saveDoc('board', d.id, {...n, done, doneAt:done?Date.now():null, doneBy:done?S.uid:null, updatedAt:Date.now()}), done?(S.wb.done?'Marked done':'Marked done. Turn on Show completed to see it.'):'Marked not done') && d.close) closeDrawer(); },
+  async wbDel(d){ if(S.wb.confirmDel!==d.id){ S.wb.confirmDel=d.id; openDrawer('wbNote',{id:d.id},true); return; } S.wb.confirmDel=null; if(await write(()=>delDocSB('board', d.id), 'Note deleted')) closeDrawer(); },
+  async wbMoveList(d){ const ls=wbLists(); const i=ls.findIndex(l=>l.id===d.id); const j=i+(+d.dir); if(i<0||j<0||j>=ls.length) return;
+    const ord=ls.map((l,k)=>({l, o:k+1})); [ord[i].o, ord[j].o]=[ord[j].o, ord[i].o];
+    if(await write(()=>Promise.all(ord.filter(x=>+x.l.order!==x.o).map(x=>saveDoc('board', x.l.id, {...x.l, order:x.o}))))) openDrawer('wbList',{id:d.id},true); },
+  async wbDelList(d){ const to=($('#wbl-to')||{}).value; if(!to) return; if(S.wb.confirmDel!==d.id){ S.wb.confirmDel=d.id; openDrawer('wbList',{id:d.id},true); return; } S.wb.confirmDel=null;
+    const moving=wbNotes().filter(n=>wbListOf(n)===d.id); let base=wbNewOrder(to, null);
+    if(await write(async()=>{ for(const n of moving) await saveDoc('board', n.id, {...n, listId:to, order:base++}); await delDocSB('board', d.id); }, `List deleted${moving.length?`. ${moving.length} note${moving.length===1?'':'s'} moved`:''}`)) closeDrawer(); },
   nav(d){ S.settingsDirty=false; S.view=d.view; if(d.view==='settings'){ if(S.setTab==='activity') loadActivity(); if(S.role==='owner' && !S.api.loaded) loadApis(); } closeDrawer(); render(); window.scrollTo(0,0); },
   close: closeDrawer, back,
   backdrop(d,el,e){ if(e.target===el) closeDrawer(); },
@@ -4355,6 +4578,29 @@ function invoiceHTML(v){
 
 /* ---------- forms ---------- */
 const F = {
+  async wbNote(f){
+    const fd=Object.fromEntries(new FormData(f)); const id=f.dataset.id; const prev=id?STORE.board.get(id):null;
+    if(id && !prev) return toast('That note was deleted or made private by someone else.','bad');
+    const title=(fd.title||'').trim(), body=(fd.body||'').trim();
+    if(!title && !body) return toast('Give the note a title or some details.','bad');
+    if(fd.dueTime && !fd.due) return toast('Pick a date for the reminder, or clear the time.','bad');
+    const listId=fd.listId||(wbLists()[0]||{}).id; if(!listId) return toast('Add a list first.','bad');
+    const priv = prev && prev.by!==S.uid ? !!prev.private : !!fd.private;
+    const moved = !prev || wbListOf(prev)!==listId;
+    const data={...(prev||{}), kind:'note', title, body, listId, color:fd.color||'yellow', due:fd.due||'', dueTime:fd.due?(fd.dueTime||''):'', assignee:fd.assignee||'', customerId:fd.customerId||'', private:priv,
+      order: moved ? wbNewOrder(listId, null, id) : prev.order, updatedAt:Date.now(), ...(prev?{}:{by:S.uid, createdAt:Date.now(), done:false})};
+    S.wb.lastList=listId;
+    if(await wbSave(id||newId('board'), data, prev, id?'Note saved':'Note added')){
+      if(data.assignee && data.assignee!==S.uid && (!prev || prev.assignee!==data.assignee)) toast(`Note added for ${wbWho(data.assignee)}. It shows in their Mine filter${data.due?' and badge when due':''}.`);
+      closeDrawer();
+    }
+  },
+  async wbList(f){
+    const name=(new FormData(f).get('name')||'').trim(); const id=f.dataset.id; if(!name) return toast('Name the list.','bad');
+    const prev=id?STORE.board.get(id):null; const ls=wbLists();
+    const data = prev ? {...prev, name} : {kind:'list', name, order:(ls.length?Math.max(...ls.map(l=>+l.order||0)):0)+1};
+    if(await write(()=>saveDoc('board', id||newId('board'), data), id?'List renamed':'List added')) closeDrawer();
+  },
   async customer(f){
     const fd=Object.fromEntries(new FormData(f)); const id=f.dataset.id;
     const first=fd.firstName.trim().replace(/\s+/g,' '), last=fd.lastName.trim().replace(/\s+/g,' ');
@@ -5614,6 +5860,7 @@ document.addEventListener('input', e=>{
   else if(t.id==='cust-q'){ S.custQuery=t.value; render(); }
   else if(t.id==='photo-q'){ S.photoQuery=t.value; render(); }
   else if(t.id==='job-q'){ S.jobQuery=t.value; render(); }
+  else if(t.id==='wb-q'){ S.wb.q=t.value; render(); }
   else if(t.dataset && t.dataset.addr && e.isTrusted!==false) acInput(t);
   else if(t.closest && t.closest('form[data-form=job]') && ['j-date','rep-count','rep-until'].includes(t.id)){ updateRepPreview(); refreshJobWarn(); }
   else if(['j-crew','j-time','j-hours'].includes(t.id)) refreshJobWarn();
@@ -5842,7 +6089,7 @@ async function loadTeam(){ const {data}=await sb.from('profiles').select('*'); S
 async function loadAll(){
   S.dbState='connecting'; render();
   try{
-    const tabs=['customers','jobs','invoices','photos','messages','vehicles','vehicle_logs','timeoff'].concat(S.role==='crew'?[]:['voicemails','customer_events','vehicle_live']);
+    const tabs=['customers','jobs','invoices','photos','messages','vehicles','vehicle_logs','timeoff'].concat(S.role==='crew'?[]:['voicemails','customer_events','vehicle_live','board']);
     const res=await Promise.all(tabs.map(t=>loadTable(t).catch(()=>[])));
     tabs.forEach((t,i)=>{ STORE[t]=new Map(res[i].map(r=>[r.id,{id:r.id, ...(r.data||{})}])); S[t]=[...STORE[t].values()]; });
     const st=await sb.from('settings').select('data').eq('id','app').maybeSingle(); S.settingsDoc = st.data ? st.data.data : null;
@@ -5872,7 +6119,7 @@ function applyChange(t, p){
 }
 function subscribe(){
   const ch=sb.channel('purewash-live');
-  ['customers','jobs','invoices','photos','messages','voicemails','vehicles','vehicle_logs','timeoff','settings','profiles'].concat(S.role==='crew'?[]:['customer_events','vehicle_live','vehicle_trips']).forEach(t=>ch.on('postgres_changes',{event:'*', schema:'public', table:t}, p=>applyChange(t,p)));
+  ['customers','jobs','invoices','photos','messages','voicemails','vehicles','vehicle_logs','timeoff','settings','profiles'].concat(S.role==='crew'?[]:['customer_events','vehicle_live','vehicle_trips','board']).forEach(t=>ch.on('postgres_changes',{event:'*', schema:'public', table:t}, p=>applyChange(t,p)));
   ch.subscribe(status=>{ if(status==='CHANNEL_ERROR' || status==='TIMED_OUT'){ setTimeout(()=>{ sb.removeChannel(ch); subscribe(); loadAll(); }, 5000); } });
 }
 async function importOldPhotos(){
